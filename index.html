@@ -1,0 +1,2244 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Lịch Bay SGN</title>
+  <style>
+    :root {
+      --primary: #16a34a;
+      --primary-dark: #004999;
+      --bg: #f4f6f9;
+      --card-bg: #ffffff;
+      --text: #1a1a1a;
+      --border: #cbd5e1;
+      --red-sgn: #dc2626;
+      --green-sgn: #16a34a;
+      --yellow-sgn: #ca8a04;
+      --red-alert: #ffffff;
+      --red-alert-bg: #dc2626;
+      --green-alert: #ffffff;
+      --green-alert-bg: #16a34a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      padding-bottom: 20px;
+    }
+
+    .sticky-top {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--red-sgn);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+      padding-top: 0;
+    }
+
+    .header {
+      background-color: var(--red-sgn);
+      color: white;
+      padding: 8px 12px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .header-datetime {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.1;
+    }
+
+    .realtime-clock {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      background: transparent;
+      padding: 0;
+      width: auto;
+      text-align: center;
+      box-sizing: border-box;
+      line-height: 1.1;
+    }
+
+    .btn-paste {
+      background: white;
+      color: var(--primary);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: none;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .btn-paste:hover {
+      background: #e0f2fe;
+      border-color: var(--primary);
+    }
+
+    .btn-paste:active {
+      transform: scale(0.96);
+    }
+
+    .btn-delete {
+      background: white;
+      color: var(--red-sgn);
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: none;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .btn-delete:hover {
+      background: #fee2e2;
+      border-color: var(--red-sgn);
+    }
+
+    .btn-delete:active {
+      transform: scale(0.96);
+    }
+
+    .search-container {
+      padding: 8px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .search-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 10px 8px 30px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      background: white;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--red-sgn);
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+    }
+
+    .summary-bar {
+      padding: 6px 14px;
+      font-size: 11.5px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f1f5f9;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .summary-left-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .summary-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-filter {
+      background: transparent;
+      border: 1px solid #ffffff;
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    #btnFilterArr {
+      color: var(--green-sgn);
+      border-color: #ffffff;
+    }
+
+    #btnFilterDep {
+      color: var(--red-sgn);
+      border-color: #ffffff;
+    }
+
+    #btnFilter {
+      color: var(--yellow-sgn);
+      border-color: #ffffff;
+    }
+
+    .btn-filter.active {
+      background: var(--red-sgn);
+      color: white !important;
+      border-color: #ffffff !important;
+    }
+
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--card-bg);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 10px 8px;
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    th {
+      background-color: #f1f5f9;
+      color: #334155;
+      font-weight: 700;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      padding: 14px 8px;
+    }
+
+    th:first-child {
+      position: sticky;
+      left: 0;
+      top: 0;
+      z-index: 30;
+      background-color: #f1f5f9;
+      box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
+    }
+
+    td.col-flt, td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 20;
+      background-color: var(--card-bg);
+      box-shadow: 2px 0 4px rgba(0, 0, 0, 0.05);
+    }
+
+    tr:nth-child(even) {
+      background-color: #f8fafc;
+    }
+
+    tr:nth-child(even) td.col-flt, tr:nth-child(even) td:first-child {
+      background-color: #f8fafc;
+    }
+
+    tr:hover {
+      background-color: #f1f5f9;
+    }
+
+    tr:hover td.col-flt, tr:hover td:first-child {
+      background-color: #f1f5f9;
+    }
+
+    .has-note {
+      background-color: #fefce8 !important;
+    }
+
+    .has-note td.col-flt, .has-note td:first-child {
+      background-color: #fefce8 !important;
+    }
+
+    .has-note:hover {
+      background-color: #fef9c3 !important;
+    }
+
+    .has-note:hover td.col-flt, .has-note:hover td:first-child {
+      background-color: #fef9c3 !important;
+    }
+
+    .col-flt {
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .col-flt:hover {
+      background-color: rgba(220, 38, 38, 0.05) !important;
+    }
+
+    .badge-stamp-wrapper {
+      position: absolute;
+      left: 100%;
+      top: 50%;
+      transform: translate(-50%, -50%) rotate(-20deg);
+      z-index: 25;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      align-items: center;
+    }
+
+    .badge-stamp {
+      display: inline-block;
+      border: 1.5px solid #2563eb;
+      color: #1e40af;
+      background-color: #eff6ff;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 4px;
+      border-radius: 4px;
+      letter-spacing: 0.3px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .badge-stamp.badge-done {
+      border-color: #16a34a;
+      color: #15803d;
+      background-color: #f0fdf4;
+    }
+
+    .badge-stamp.badge-todo {
+      border-color: #dc2626;
+      color: #b91c1c;
+      background-color: #fef2f2;
+    }
+
+    .badge-stamp.badge-staff {
+      border-color: #2563eb;
+      color: #1e40af;
+      background-color: #eff6ff;
+    }
+
+    .qt-badge {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #FF0000;
+      background-color: #FFFFFF00;
+      border: 1px solid #FFFFFF00;
+      border-radius: 3px;
+      padding: 0px 2px;
+      line-height: 1;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .modal-checkbox-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+      margin-bottom: 6px;
+    }
+
+    .modal-checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #1e293b;
+      cursor: pointer;
+      background: transparent;
+      border: none;
+      padding: 4px 0;
+      flex: 1;
+      transition: all 0.15s ease;
+    }
+
+    .modal-checkbox-item:hover {
+      background: transparent;
+      border-color: transparent;
+    }
+
+    .modal-checkbox-item input {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--red-sgn);
+      cursor: pointer;
+    }
+
+    .int-dep-frame {
+      border: 2px solid var(--red-sgn) !important;
+      border-radius: 5px;
+      padding: 2px 5px;
+      display: inline-block;
+      background-color: rgba(220, 38, 38, 0.06);
+    }
+
+    .int-arr-frame {
+      border: 2px solid var(--green-sgn) !important;
+      border-radius: 5px;
+      padding: 2px 5px;
+      display: inline-block;
+      background-color: rgba(22, 163, 74, 0.06);
+    }
+
+    .cell-divider {
+      height: 1px;
+      background-color: var(--border);
+      margin: 10px 0;
+    }
+
+    .time-input {
+      width: 100%;
+      min-width: 55px;
+      max-width: 65px;
+      text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      font-size: 13px;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 4px;
+      padding: 3px 4px;
+      color: inherit;
+      outline: none;
+      transition: all 0.15s ease;
+    }
+
+    .time-input:hover {
+      border-color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .time-input:focus {
+      border-color: var(--red-sgn);
+      background: #ffffff !important;
+      color: #000000 !important;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
+    }
+
+    .sgn-dep {
+      color: var(--red-sgn) !important;
+      font-weight: 700 !important;
+    }
+
+    .sgn-arr {
+      color: var(--green-sgn) !important;
+      font-weight: 700 !important;
+    }
+
+    .sgn-dep-alert {
+      color: #ffffff !important;
+      font-weight: 900 !important;
+      background-color: var(--red-alert-bg) !important;
+      border-radius: 4px;
+    }
+
+    .sgn-arr-alert {
+      color: #ffffff !important;
+      font-weight: 900 !important;
+      background-color: var(--green-alert-bg) !important;
+      border-radius: 4px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(2px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 1000;
+    }
+
+    .modal-card {
+      background: white;
+      width: 92%;
+      max-width: 360px;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      animation: scaleUp 0.18s ease;
+    }
+
+    .modal-confirm-card {
+      background: white;
+      width: 85%;
+      max-width: 280px;
+      border-radius: 14px;
+      padding: 18px 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      text-align: center;
+      animation: scaleUp 0.18s ease;
+    }
+
+    .modal-confirm-icon {
+      font-size: 32px;
+      margin-bottom: 6px;
+      line-height: 1;
+    }
+
+    .modal-confirm-title {
+      font-weight: 700;
+      font-size: 15px;
+      color: #0f172a;
+      margin-bottom: 6px;
+    }
+
+    .modal-confirm-desc {
+      font-size: 12px;
+      color: #64748b;
+      margin-bottom: 16px;
+      line-height: 1.45;
+    }
+
+    .modal-confirm-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-cancel-modal {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #475569;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    .btn-confirm-modal {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid transparent;
+      background: #dc2626;
+      color: white;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    @keyframes scaleUp {
+      from { transform: scale(0.9); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 12px;
+      color: var(--red-sgn);
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 18px;
+      cursor: pointer;
+      color: #64748b;
+      padding: 0 4px;
+    }
+
+    .modal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .modal-section-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #475569;
+      text-transform: uppercase;
+      margin-top: 4px;
+      margin-bottom: 2px;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-paste-cargo {
+      background: #f1f5f9;
+      color: var(--primary);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-paste-cargo:hover {
+      background: #e2e8f0;
+      border-color: var(--primary);
+    }
+
+    .btn-paste-cargo:active {
+      transform: scale(0.96);
+    }
+
+    .modal-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .modal-field {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .modal-field label {
+      font-weight: 700;
+      font-size: 13px;
+      color: #334155;
+      min-width: 16px;
+    }
+
+    .modal-field input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+      text-transform: uppercase;
+    }
+
+    .modal-field input:focus {
+      border-color: var(--red-sgn);
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+    }
+
+    .textarea-wrapper {
+      position: relative;
+      width: 100%;
+      min-height: 140px;
+    }
+
+    .modal-textarea, .modal-textarea-backdrop {
+      width: 100%;
+      min-height: 140px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      line-height: 1.4;
+      text-transform: uppercase;
+      box-sizing: border-box;
+      margin: 0;
+    }
+
+    .modal-textarea {
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: transparent;
+      color: transparent;
+      caret-color: #000;
+      resize: vertical;
+      z-index: 2;
+      outline: none;
+    }
+
+    .modal-textarea:focus {
+      border-color: var(--red-sgn);
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+    }
+
+    .modal-textarea-backdrop {
+      position: absolute;
+      top: 0;
+      left: 0;
+      background: #ffffff;
+      color: #1a1a1a;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .modal-footer button {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 13px;
+      background: var(--red-sgn);
+      color: white;
+      cursor: pointer;
+    }
+
+    .modal-footer button:active {
+      transform: scale(0.98);
+    }
+
+    .airport-modal-body {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    .airport-info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 10px;
+      background: #f8fafc;
+      border-radius: 6px;
+      border: 1px solid #e2e8f0;
+    }
+
+    .airport-info-label {
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .airport-info-val {
+      color: #0f172a;
+      font-weight: 700;
+      text-align: right;
+    }
+
+    .airport-info-val.highlight {
+      color: var(--green-sgn);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="sticky-top">
+    <div class="header">
+      <div class="header-datetime">
+        <div id="realtimeClock" class="realtime-clock">--:--</div>
+      </div>
+    </div>
+
+    <div class="search-container">
+      <button class="btn-paste" onclick="pasteFromClipboard()" title="Dán dữ liệu lịch bay">📋</button>
+      <div class="search-wrapper">
+        <span class="search-icon">🗓</span>
+        <input 
+          type="text" 
+          id="searchInput" 
+          class="search-input" 
+          placeholder="Search" 
+          oninput="renderTable()"
+        >
+      </div>
+      <button class="btn-delete" onclick="openDeleteModal()" title="Xoá toàn bộ dữ liệu">🗑️</button>
+    </div>
+
+    <div class="summary-bar">
+      <div class="summary-left-info">
+        <span id="flight-count">Chưa đi: 0/0 | Chưa đến: 0/0</span>
+      </div>
+      <div class="summary-right">
+        <button id="btnFilterArr" class="btn-filter" onclick="toggleDirectionFilter('ARR')" title="Lọc chuyến Đến">↘️</button>
+        <button id="btnFilterDep" class="btn-filter" onclick="toggleDirectionFilter('DEP')" title="Lọc chuyến Đi">↗️</button>
+        <button id="btnFilter" class="btn-filter" onclick="toggleMatchFilter()" title="Chỉ hiện các chuyến gom nhóm trùng Tàu & Bãi">↘️↗️</button>
+        <span id="update-time">--:--</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>FLT NO</th>
+          <th>A/C REGN</th>
+          <th>DEP</th>
+          <th>ARR</th>
+          <th>ATD</th>
+          <th>ATA</th>
+          <th>TAT</th>
+          <th>BAY</th>
+        </tr>
+      </thead>
+      <tbody id="flight-table-body">
+        <tr>
+          <td colspan="8">
+            <div class="empty-state">
+              ✈<br>
+              Chưa có dữ liệu.<br>Sao chép bảng lịch bay và bấm nút 📋 để dán danh sách.
+            </div>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Popup Modal Ghi Chú & Dịch Vụ -->
+  <div id="noteModal" class="modal-overlay" style="display: none;" onclick="closeNoteModalOutside(event)">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="modalTitle">Ghi chú chuyến: --</span>
+        <button class="modal-close" onclick="closeNoteModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        
+        <div class="modal-section-title">Dịch vụ</div>
+        <div class="modal-checkbox-group">
+          <label class="modal-checkbox-item">
+            <input type="checkbox" id="noteFieldWater"> Đã Xong
+          </label>
+          <label class="modal-checkbox-item">
+            <input type="checkbox" id="noteFieldLav"> Chưa Làm
+          </label>
+        </div>
+
+        <div class="modal-section-title">Nhân viên / Ghi chú</div>
+        <div class="modal-row">
+          <div class="modal-field">
+            <label>👤</label>
+            <input type="text" id="noteField1" oninput="this.value = this.value.toUpperCase()">
+          </div>
+          <div class="modal-field">
+            <label>👤</label>
+            <input type="text" id="noteField2" oninput="this.value = this.value.toUpperCase()">
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px; margin-bottom: 2px;">
+          <div class="modal-section-title" style="margin: 0;">Hành lý & Cargo</div>
+          <button type="button" class="btn-paste-cargo" onclick="pasteCargoFromClipboard()" title="Dán nội dung hàng lý & cargo">📋</button>
+        </div>
+        <div class="modal-row">
+          <div class="modal-field" style="width: 100%;">
+            <div class="textarea-wrapper">
+              <div id="cargoBackdrop" class="modal-textarea-backdrop"></div>
+              <textarea id="noteFieldCargo" class="modal-textarea" placeholder="" oninput="updateCargoHighlight(); syncScroll()" onscroll="syncScroll()"></textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="saveNote()">Lưu ghi chú</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popup Modal Thông Tin Sân Bay -->
+  <div id="airportModal" class="modal-overlay" style="display: none;" onclick="closeAirportModalOutside(event)">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span>Thông tin sân bay</span>
+        <button class="modal-close" onclick="closeAirportModal()">&times;</button>
+      </div>
+      <div class="airport-modal-body">
+        <div class="airport-info-row" id="apFlightRow" style="display: none;">
+          <span class="airport-info-label">Chuyến đến:</span>
+          <span id="apFlight" class="airport-info-val highlight">--</span>
+        </div>
+        <div class="airport-info-row">
+          <span class="airport-info-label">Mã IATA:</span>
+          <span id="apCode" class="airport-info-val highlight">--</span>
+        </div>
+        <div class="airport-info-row">
+          <span class="airport-info-label">Tên sân bay:</span>
+          <span id="apName" class="airport-info-val">--</span>
+        </div>
+        <div class="airport-info-row">
+          <span class="airport-info-label">Tỉnh / Thành:</span>
+          <span id="apCity" class="airport-info-val">--</span>
+        </div>
+        <div class="airport-info-row">
+          <span class="airport-info-label">Quốc gia:</span>
+          <span id="apCountry" class="airport-info-val">--</span>
+        </div>
+        <div class="airport-info-row">
+          <span class="airport-info-label">Khoảng cách (SGN):</span>
+          <span id="apDistance" class="airport-info-val">--</span>
+        </div>
+        <div class="airport-info-row">
+          <span class="airport-info-label">Thời gian bay:</span>
+          <span id="apTime" class="airport-info-val">--</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="closeAirportModal()">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popup Modal Xác Nhận Xoá Dữ Liệu -->
+  <div id="deleteModal" class="modal-overlay" style="display: none;" onclick="closeDeleteModalOutside(event)">
+    <div class="modal-confirm-card">
+      <div class="modal-confirm-icon">🗑️</div>
+      <div class="modal-confirm-title">Xoá toàn bộ dữ liệu?</div>
+      <div class="modal-confirm-desc">Hành động này sẽ xoá sạch các chuyến bay và ghi chú hiện tại.</div>
+      <div class="modal-confirm-btns">
+        <button class="btn-cancel-modal" onclick="closeDeleteModal()">Hủy</button>
+        <button class="btn-confirm-modal" onclick="confirmDeleteAll()">Xoá ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tableBody = document.getElementById('flight-table-body');
+    const countLabel = document.getElementById('flight-count');
+    const timeLabel = document.getElementById('update-time');
+    const searchInput = document.getElementById('searchInput');
+    const btnFilter = document.getElementById('btnFilter');
+    const btnFilterArr = document.getElementById('btnFilterArr');
+    const btnFilterDep = document.getElementById('btnFilterDep');
+    const realtimeClock = document.getElementById('realtimeClock');
+    const noteFieldCargo = document.getElementById('noteFieldCargo');
+    const cargoBackdrop = document.getElementById('cargoBackdrop');
+
+    const STORAGE_KEY_FLIGHTS = 'sgn_flights_json';
+    const STORAGE_KEY_NOTES = 'sgn_flight_notes';
+    const STORAGE_KEY_TIME = 'sgn_update_time';
+
+    const DOMESTIC_AIRPORTS = new Set([
+      "SGN", "HAN", "DAD", "CXR", "PQC", "DLI", "HPH", "VDO", "VII", "HUI", 
+      "VCL", "UIH", "TBB", "PXU", "BMV", "VCA", "VCS", "CAH", "VKG", "DIN", "THD", "VDH"
+    ]);
+
+    const airportDatabase = {
+      "SGN": { name: "Tân Sơn Nhất", city: "TP. Hồ Chí Minh", country: "Việt Nam", distance: "0 km", time: "00:00" },
+      "HAN": { name: "Nội Bài", city: "Hà Nội", country: "Việt Nam", distance: "1,150 km", time: "02:10" },
+      "DAD": { name: "Đà Nẵng", city: "Đà Nẵng", country: "Việt Nam", distance: "600 km", time: "01:20" },
+      "CXR": { name: "Cam Ranh", city: "Khánh Hòa", country: "Việt Nam", distance: "310 km", time: "00:55" },
+      "PQC": { name: "Phú Quốc", city: "Kiên Giang", country: "Việt Nam", distance: "300 km", time: "00:50" },
+      "DLI": { name: "Liên Khương", city: "Lâm Đồng", country: "Việt Nam", distance: "220 km", time: "00:45" },
+      "HPH": { name: "Cát Bi", city: "Hải Phòng", country: "Việt Nam", distance: "1,120 km", time: "02:10" },
+      "VDO": { name: "Vân Đồn", city: "Quảng Ninh", country: "Việt Nam", distance: "1,280 km", time: "02:25" },
+      "VII": { name: "Vinh", city: "Nghệ An", country: "Việt Nam", distance: "970 km", time: "01:55" },
+      "HUI": { name: "Phú Bài", city: "Thừa Thiên Huế", country: "Việt Nam", distance: "740 km", time: "01:30" },
+      "VCL": { name: "Chu Lai", city: "Quảng Nam", country: "Việt Nam", distance: "680 km", time: "01:25" },
+      "UIH": { name: "Phù Cát", city: "Bình Định", country: "Việt Nam", distance: "540 km", time: "01:15" },
+      "TBB": { name: "Đông Tác", city: "Phú Yên", country: "Việt Nam", distance: "370 km", time: "01:00" },
+      "PXU": { name: "Pleiku", city: "Gia Lai", country: "Việt Nam", distance: "370 km", time: "01:00" },
+      "BMV": { name: "Buôn Ma Thuột", city: "Đắc Lắk", country: "Việt Nam", distance: "300 km", time: "00:50" },
+      "VCA": { name: "Cần Thơ", city: "Cần Thơ", country: "Việt Nam", distance: "130 km", time: "00:35" },
+      "VCS": { name: "Côn Đảo", city: "Bà Rịa - Vũng Tàu", country: "Việt Nam", distance: "240 km", time: "00:45" },
+      "CAH": { name: "Cà Mau", city: "Cà Mau", country: "Việt Nam", distance: "250 km", time: "00:45" },
+      "VKG": { name: "Rạch Giá", city: "Kiên Giang", country: "Việt Nam", distance: "160 km", time: "00:35" },
+      "DIN": { name: "Điện Biên Phủ", city: "Điện Biên", country: "Việt Nam", distance: "1,400 km", time: "02:40" },
+      "THD": { name: "Thọ Xuân", city: "Thanh Hóa", country: "Việt Nam", distance: "1,040 km", time: "02:00" },
+      "VDH": { name: "Đồng Hới", city: "Quảng Bình", country: "Việt Nam", distance: "880 km", time: "01:45" },
+      "BKK": { name: "Suvarnabhumi", city: "Bangkok", country: "Thái Lan", distance: "720 km", time: "01:30" },
+      "DMK": { name: "Don Mueang", city: "Bangkok", country: "Thái Lan", distance: "720 km", time: "01:30" },
+      "HKT": { name: "Phuket", city: "Phuket", country: "Thái Lan", distance: "960 km", time: "01:50" },
+      "SIN": { name: "Changi", city: "Singapore", country: "Singapore", distance: "1,100 km", time: "02:05" },
+      "KUL": { name: "Kuala Lumpur", city: "Kuala Lumpur", country: "Malaysia", distance: "1,080 km", time: "02:00" },
+      "ICN": { name: "Incheon", city: "Seoul", country: "Hàn Quốc", distance: "3,600 km", time: "05:20" },
+      "GMP": { name: "Gimpo", city: "Seoul", country: "Hàn Quốc", distance: "3,600 km", time: "05:20" },
+      "PUS": { name: "Gimhae", city: "Busan", country: "Hàn Quốc", distance: "3,500 km", time: "05:10" },
+      "NRT": { name: "Narita", city: "Tokyo", country: "Nhật Bản", distance: "4,350 km", time: "06:15" },
+      "HND": { name: "Haneda", city: "Tokyo", country: "Nhật Bản", distance: "4,330 km", time: "06:10" },
+      "KIX": { name: "Kansai", city: "Osaka", country: "Nhật Bản", distance: "3,900 km", time: "05:40" },
+      "TPE": { name: "Taoyuan", city: "Đài Bắc", country: "Đài Loan", distance: "2,250 km", time: "03:30" },
+      "KHH": { name: "Kaohsiung", city: "Cao Hùng", country: "Đài Loan", distance: "2,100 km", time: "03:15" },
+      "RMQ": { name: "Đài Trung", city: "Đài Trung", country: "Đài Loan", distance: "2,110 km", time: "03:20" },
+      "HKG": { name: "Hồng Kông", city: "Hồng Kông", country: "Hồng Kông", distance: "1,500 km", time: "02:30" },
+      "CAN": { name: "Baiyun", city: "Quảng Châu", country: "Trung Quốc", distance: "1,700 km", time: "02:45" },
+      "PVG": { name: "Pudong", city: "Thượng Hải", country: "Trung Quốc", distance: "3,000 km", time: "04:30" },
+      "PEK": { name: "Capital", city: "Bắc Kinh", country: "Trung Quốc", distance: "3,850 km", time: "05:40" },
+      "PKX": { name: "Đại Hưng", city: "Bắc Kinh", country: "Trung Quốc", distance: "3,330 km", time: "05:15" },
+      "MNL": { name: "Ninoy Aquino", city: "Manila", country: "Philippines", distance: "1,600 km", time: "02:40" },
+      "CGK": { name: "Soekarno-Hatta", city: "Jakarta", country: "Indonesia", distance: "1,150 km", time: "02:15" },
+      "DPS": { name: "Ngurah Rai", city: "Bali", country: "Indonesia", distance: "2,150 km", time: "03:30" },
+      "PNH": { name: "Phnom Penh", city: "Phnom Penh", country: "Campuchia", distance: "240 km", time: "00:45" },
+      "REP": { name: "Siem Reap Angkor", city: "Siem Reap", country: "Campuchia", distance: "380 km", time: "01:00" },
+      "VTE": { name: "Wattay", city: "Vientiane", country: "Lào", distance: "850 km", time: "01:45" },
+      "LPQ": { name: "Luang Prabang", city: "Luang Prabang", country: "Lào", distance: "1,050 km", time: "02:05" },
+      "RGN": { name: "Yangon", city: "Yangon", country: "Myanmar", distance: "1,350 km", time: "02:35" },
+      "BOM": { name: "Chhatrapati Shivaji", city: "Mumbai", country: "Ấn Độ", distance: "3,740 km", time: "05:10" },
+      "BLR": { name: "Kempegowda", city: "Bengaluru", country: "Ấn Độ", distance: "3,200 km", time: "04:30" },
+      "DEL": { name: "Indira Gandhi", city: "New Delhi", country: "Ấn Độ", distance: "3,650 km", time: "05:00" },
+      "PER": { name: "Perth", city: "Perth", country: "Úc", distance: "4,850 km", time: "06:20" },
+      "SYD": { name: "Kingsford Smith", city: "Sydney", country: "Úc", distance: "6,900 km", time: "08:30" },
+      "MEL": { name: "Melbourne", city: "Melbourne", country: "Úc", distance: "7,100 km", time: "08:45" },
+      "DXB": { name: "Dubai", city: "Dubai", country: "UAE", distance: "6,200 km", time: "07:30" },
+      "BNE": { name: "Brisbane", city: "Brisbane", country: "Úc", distance: "6.566 km", time: "08:30" },
+      "DOH": { name: "Hamad", city: "Doha", country: "Qatar", distance: "6,000 km", time: "07:15" }
+    };
+
+    let allSGNFlights = [];
+    let flightNotes = {};
+    let isMatchFilterActive = false;
+    let directionFilter = '';
+    let currentSelectedFlightKey = '';
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function isInternationalAirport(code) {
+      if (!code || code === '--') return false;
+      const cleanCode = code.trim().toUpperCase();
+      if (DOMESTIC_AIRPORTS.has(cleanCode)) return false;
+      if (airportDatabase[cleanCode]) {
+        return airportDatabase[cleanCode].country !== "Việt Nam";
+      }
+      return /^[A-Z]{3}$/.test(cleanCode);
+    }
+
+    function isWideBody(reg) {
+      if (!reg || reg === '--') return false;
+      if (reg.includes('⭐')) return true;
+      const clean = reg.replace(/[^A-Z0-9]/gi, '').toUpperCase();
+      if (/(^|VN-?)(A?)(80[1-9]|81[0-9]|820|86[0-9]|87[0-9]|88[0-9]|89[0-9])\b/i.test(reg)) return true;
+      if (/^(80[1-9]|81[0-9]|820|86[0-9]|87[0-9]|88[0-9]|89[0-9])$/.test(clean)) return true;
+      if (/A(80[1-9]|81[0-9]|820|86[0-9]|87[0-9]|88[0-9]|89[0-9])$/.test(clean)) return true;
+      if (/(330|332|333|350|359|787|788|789|781|777|A330|A350|B787|B777)/i.test(reg)) return true;
+      return false;
+    }
+
+    function formatReg(reg) {
+      if (!reg || reg === '--') return '--';
+      let clean = reg.replace(/⭐/g, '').replace(/^VN-A/gi, '').trim();
+      if (!clean) return '--';
+      return isWideBody(reg) ? `⭐ ${clean}` : clean;
+    }
+
+    function getCleanReg(reg) {
+      if (!reg || reg === '--') return '';
+      let clean = reg.replace(/⭐/g, '').trim().toUpperCase();
+      clean = clean.replace(/^VN-A?/gi, '');
+      return clean.replace(/[^A-Z0-9]/g, '');
+    }
+
+    // KHẮC PHỤC TRIỆT ĐỂ: Chuẩn hóa mã chuyến bay giữ nguyên tuyệt đối chuỗi số (Phân biệt hoàn toàn VJ83 và VJ803)
+    function normalizeFlightNo(flt) {
+      if (!flt) return '';
+      let clean = flt.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+      let match = clean.match(/^([A-Z0-9]{2,3})(\d+)$/);
+      if (match) {
+        let code = match[1];
+        let numStr = match[2]; // Giữ nguyên hoàn toàn chuỗi số (ví dụ: "83" và "803" khác nhau)
+        return `${code}${numStr}`;
+      }
+      return clean;
+    }
+
+    function getNearestPriorArrival(depFlight) {
+      if (!depFlight) return null;
+      const depReg = getCleanReg(depFlight.reg);
+      if (!depReg) return null;
+
+      const depTimeStr = isValidTimeVal(depFlight.atd) ? depFlight.atd : (isValidTimeVal(depFlight.etd) ? depFlight.etd : depFlight.std);
+      const depMins = timeToMinutes(depTimeStr);
+      if (depMins === -1) return null;
+
+      let bestArrFlight = null;
+      let minDiff = Infinity;
+
+      allSGNFlights.forEach(arrF => {
+        if (!arrF.arr || !arrF.arr.toUpperCase().includes('SGN')) return;
+        const arrReg = getCleanReg(arrF.reg);
+        if (!arrReg || arrReg !== depReg) return;
+
+        const arrTimeStr = isValidTimeVal(arrF.ata) ? arrF.ata : (isValidTimeVal(arrF.eta) ? arrF.eta : arrF.sta);
+        const arrMins = timeToMinutes(arrTimeStr);
+        if (arrMins === -1) return;
+
+        if (arrMins < depMins) {
+          const diff = depMins - arrMins;
+          if (diff < minDiff && diff < 1080) {
+            minDiff = diff;
+            bestArrFlight = arrF;
+          }
+        }
+      });
+
+      return bestArrFlight;
+    }
+
+    function getAtaCellHtmlForDep(f) {
+      const nearestArr = getNearestPriorArrival(f);
+      if (nearestArr) {
+        const displayAta = isValidTimeVal(nearestArr.ata) ? nearestArr.ata : (isValidTimeVal(nearestArr.eta) ? nearestArr.eta : nearestArr.sta);
+        const isQt = isInternationalAirport(nearestArr.dep);
+        const timeInputHtml = getTimeCellHtml(nearestArr, { isArrSGN: true, isDepSGN: false }, 'ata', displayAta, false);
+        
+        return `
+          <div style="position: relative; display: inline-block; width: 100%;">
+            ${isQt ? '<span class="qt-badge">🌐</span>' : ''}
+            ${timeInputHtml}
+          </div>
+        `;
+      } else {
+        return getTimeCellHtml(f, { isArrSGN: false, isDepSGN: true }, 'ata', '--', false);
+      }
+    }
+
+    document.addEventListener('copy', (e) => {
+      const selection = window.getSelection();
+      if (selection && selection.toString()) {
+        e.clipboardData.setData('text/plain', selection.toString());
+        e.preventDefault();
+      }
+    });
+
+    function syncScroll() {
+      if (cargoBackdrop && noteFieldCargo) {
+        cargoBackdrop.scrollTop = noteFieldCargo.scrollTop;
+        cargoBackdrop.scrollLeft = noteFieldCargo.scrollLeft;
+      }
+    }
+
+    function updateCargoHighlight() {
+      if (!noteFieldCargo || !cargoBackdrop) return;
+      const text = noteFieldCargo.value;
+      const lines = text.split('\n');
+      let htmlLines = lines.map(line => {
+        let escaped = line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        let formatted = '';
+        for (let i = 0; i < escaped.length; i++) {
+          let char = escaped[i];
+          if (char === 'B') {
+            formatted += '<span style="color: #dc2626; font-weight: 800;">B</span>';
+          } else if (char === 'C') {
+            formatted += '<span style="color: #eab308; font-weight: 800;">C</span>';
+          } else {
+            formatted += char;
+          }
+        }
+        return formatted;
+      });
+      cargoBackdrop.innerHTML = htmlLines.join('<br>') + '<br>';
+    }
+
+    function processAndInsertCargo(pastedText) {
+      if (!pastedText) return;
+      let upperText = pastedText.toUpperCase();
+      let distIdx = upperText.indexOf('DIST');
+      let extracted = pastedText;
+
+      if (distIdx !== -1) {
+        let afterDist = upperText.substring(distIdx + 4);
+        let siIdx = afterDist.indexOf('SI');
+        if (siIdx !== -1) {
+          extracted = afterDist.substring(0, siIdx);
+        } else {
+          extracted = afterDist;
+        }
+      }
+
+      let lines = extracted.trim().split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let formattedLines = [];
+
+      lines.forEach(line => {
+        let cleanLine = line.replace(/^[\-\s]+/, '');
+        if (!cleanLine) return;
+
+        let parts = cleanLine.split('/').map(p => p.trim()).filter(Boolean);
+        if (parts.length === 0) return;
+
+        let container = parts[0];
+        let rest = parts.slice(1);
+
+        if (rest.length > 0 && rest[0] === 'SGN') {
+          rest.shift();
+        }
+
+        if (rest.length === 0 || rest.includes('NIL')) {
+          formattedLines.push(`🔸${container} : `);
+          return;
+        }
+
+        let pairs = [];
+        for (let i = 0; i < rest.length; i++) {
+          let token = rest[i];
+          if (/^\d+$/.test(token) && i + 1 < rest.length && /^[A-Z]$/.test(rest[i + 1])) {
+            pairs.push(token + rest[i + 1]);
+            i++;
+          } else {
+            pairs.push(token);
+          }
+        }
+
+        let cargoStr = pairs.join(' , ');
+        formattedLines.push(`🔸${container} : ${cargoStr}`);
+      });
+
+      let formatted = formattedLines.join('\n');
+
+      let start = noteFieldCargo.selectionStart;
+      let end = noteFieldCargo.selectionEnd;
+      let val = noteFieldCargo.value;
+      noteFieldCargo.value = val.substring(0, start) + formatted + val.substring(end);
+      noteFieldCargo.selectionStart = noteFieldCargo.selectionEnd = start + formatted.length;
+
+      updateCargoHighlight();
+      syncScroll();
+    }
+
+    async function pasteCargoFromClipboard() {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+          const text = await navigator.clipboard.readText();
+          if (text && text.trim()) {
+            processAndInsertCargo(text);
+          } else {
+            alert('Clipboard trống hoặc không có nội dung!');
+          }
+        } else {
+          alert('Trình duyệt không hỗ trợ đọc clipboard tự động.');
+        }
+      } catch (e) {
+        alert('Không thể đọc clipboard.');
+      }
+    }
+
+    if (noteFieldCargo) {
+      noteFieldCargo.addEventListener('paste', function(e) {
+        e.preventDefault();
+        let pastedText = (e.clipboardData || window.clipboardData).getData('text');
+        processAndInsertCargo(pastedText);
+      });
+    }
+
+    function isValidTimeVal(val) {
+      if (!val || val === '--' || val === '-' || !val.trim()) return false;
+      return /\d/.test(val);
+    }
+
+    function ensureDefaultTimes(f) {
+      if (f.dep && f.dep.toUpperCase().includes('SGN')) {
+        if (!f.isAtdEdited || !isValidTimeVal(f.atd)) {
+          if (!isValidTimeVal(f.atd)) {
+            if (isValidTimeVal(f.etd)) f.atd = f.etd;
+            else if (isValidTimeVal(f.std)) f.atd = f.std;
+            else f.atd = '--';
+          }
+        }
+      }
+      if (f.arr && f.arr.toUpperCase().includes('SGN')) {
+        if (!f.isAtaEdited || !isValidTimeVal(f.ata)) {
+          if (!isValidTimeVal(f.ata)) {
+            if (isValidTimeVal(f.eta)) f.ata = f.eta;
+            else if (isValidTimeVal(f.sta)) f.ata = f.sta;
+            else f.ata = '--';
+          }
+        }
+      }
+    }
+
+    function loadFromLocalStorage() {
+      const savedFlights = localStorage.getItem(STORAGE_KEY_FLIGHTS);
+      const savedNotes = localStorage.getItem(STORAGE_KEY_NOTES);
+      const savedTime = localStorage.getItem(STORAGE_KEY_TIME);
+
+      if (savedFlights) {
+        try { allSGNFlights = JSON.parse(savedFlights); } catch (e) { allSGNFlights = []; }
+      }
+      if (savedNotes) {
+        try { 
+          flightNotes = JSON.parse(savedNotes); 
+          Object.keys(flightNotes).forEach(k => {
+            let note = flightNotes[k];
+            if (note && typeof note === 'object' && !note.cargo) {
+              let cargoParts = [];
+              if (note.b) cargoParts.push(`B:${note.b}`);
+              if (note.c) cargoParts.push(`C:${note.c}`);
+              note.cargo = cargoParts.join('\n');
+            }
+          });
+        } catch (e) { flightNotes = {}; }
+      }
+
+      allSGNFlights.forEach(f => {
+        if (!f.id) f.id = Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+        if (!f.etd) f.etd = '--';
+        if (!f.eta) f.eta = '--';
+        if (!f.atd) f.atd = '--';
+        if (!f.ata) f.ata = '--';
+        if (!f.tat) f.tat = '--';
+        if (f.isAtdEdited === undefined) f.isAtdEdited = false;
+        if (f.isAtaEdited === undefined) f.isAtaEdited = false;
+        ensureDefaultTimes(f);
+      });
+
+      if (savedTime) {
+        timeLabel.textContent = savedTime;
+      }
+      renderTable();
+    }
+
+    function saveToLocalStorage() {
+      localStorage.setItem(STORAGE_KEY_FLIGHTS, JSON.stringify(allSGNFlights));
+      localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(flightNotes));
+      localStorage.setItem(STORAGE_KEY_TIME, timeLabel.textContent);
+    }
+
+    function updateRealtimeClock() {
+      const now = new Date();
+      const h = now.getHours().toString().padStart(2, '0');
+      const m = now.getMinutes().toString().padStart(2, '0');
+      realtimeClock.textContent = `${h}:${m}`;
+    }
+    setInterval(updateRealtimeClock, 1000);
+    updateRealtimeClock();
+
+    async function pasteFromClipboard() {
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+          const text = await navigator.clipboard.readText();
+          if (text && text.trim()) {
+            processData(text);
+          } else {
+            alert('Clipboard trống hoặc không có nội dung!');
+          }
+        } else {
+          alert('Trình duyệt không hỗ trợ đọc clipboard tự động. Hãy dùng phím tắt Ctrl+V.');
+        }
+      } catch (e) {
+        alert('Không thể đọc clipboard. Vui lòng cấp quyền hoặc dùng phím tắt Ctrl+V.');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromLocalStorage();
+    });
+
+    setInterval(() => {
+      if (allSGNFlights.length > 0) renderTable();
+    }, 15000);
+
+    function formatAndValidateTime(timeStr) {
+      if (!timeStr || timeStr === '--' || timeStr === '-') return '--';
+      let str = timeStr.trim().toUpperCase();
+
+      let prefix = '';
+      let suffix = '';
+
+      let matchPrefix = str.match(/^([EA])(.*)$/);
+      if (matchPrefix) {
+        prefix = matchPrefix[1];
+        str = matchPrefix[2];
+      } else {
+        let matchSuffix = str.match(/^(.*?)([EA])$/);
+        if (matchSuffix) {
+          str = matchSuffix[1];
+          suffix = matchSuffix[2];
+        }
+      }
+
+      let timeMatch = str.match(/\d{1,2}:?\d{2}/);
+      if (timeMatch) {
+        str = timeMatch[0];
+      } else {
+        if (!/\d/.test(str)) return '--';
+      }
+
+      let clean = str.replace(/[^0-9]/g, '');
+      if (clean.length === 0) return '--';
+
+      let h = 0, m = 0;
+      if (str.includes(':')) {
+        let parts = str.split(':');
+        h = parseInt(parts[0], 10) || 0;
+        m = parseInt(parts[1], 10) || 0;
+      } else {
+        if (clean.length === 1 || clean.length === 2) {
+          h = parseInt(clean, 10) || 0; m = 0;
+        } else if (clean.length === 3) {
+          clean = '0' + clean;
+          h = parseInt(clean.substring(0, 2), 10) || 0;
+          m = parseInt(clean.substring(2, 4), 10) || 0;
+        } else if (clean.length === 4) {
+          h = parseInt(clean.substring(0, 2), 10) || 0;
+          m = parseInt(clean.substring(2, 4), 10) || 0;
+        } else return '--';
+      }
+
+      h = Math.min(23, Math.max(0, h));
+      m = Math.min(59, Math.max(0, m));
+      let formattedTime = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+
+      if (prefix) return prefix + formattedTime;
+      if (suffix) return formattedTime + suffix;
+      return formattedTime;
+    }
+
+    function formatTAT(timeStr) {
+      if (!timeStr || timeStr === '--' || timeStr === '-') return '--';
+      let str = timeStr.trim();
+      if (str.includes(':')) return str; 
+      
+      let nums = str.replace(/[^0-9]/g, '');
+      if (nums.length === 0) return str.toUpperCase();
+      
+      if (nums.length <= 2) {
+        return nums;
+      } else if (nums.length === 3) {
+        nums = '0' + nums;
+      }
+      
+      if (nums.length >= 4) {
+        return nums.substring(0, 2) + ':' + nums.substring(2, 4);
+      }
+      
+      return str.toUpperCase();
+    }
+
+    function getPriorityTimeInfo(f) {
+      const isDepSGN = f.dep && f.dep.toUpperCase().includes('SGN');
+      const isArrSGN = f.arr && f.arr.toUpperCase().includes('SGN');
+
+      if (isArrSGN) {
+        const timeVal = isValidTimeVal(f.ata) ? f.ata : (isValidTimeVal(f.eta) ? f.eta : (isValidTimeVal(f.sta) ? f.sta : '--'));
+        return { time: timeVal, field: 'ata', type: 'ATA' };
+      } else if (isDepSGN) {
+        const timeVal = isValidTimeVal(f.atd) ? f.atd : (isValidTimeVal(f.etd) ? f.etd : (isValidTimeVal(f.std) ? f.std : '--'));
+        return { time: timeVal, field: 'atd', type: 'ATD' };
+      }
+
+      if (isValidTimeVal(f.atd)) return { time: f.atd, field: 'atd', type: 'ATD' };
+      if (isValidTimeVal(f.ata)) return { time: f.ata, field: 'ata', type: 'ATA' };
+
+      return { time: '--', field: 'std', type: 'STD' };
+    }
+
+    function getAirportHtml(code, isSgnClass) {
+      const cleanCode = code ? code.trim().toUpperCase() : '--';
+      return `
+        <div class="${isSgnClass}" onclick="openAirportModal('${cleanCode}')" style="cursor: pointer; padding: 2px 0;" title="Xem thông tin sân bay ${cleanCode}">
+          <div>${code}</div>
+        </div>
+      `;
+    }
+
+    function onTimeBlur(id, field, val) {
+      const flight = allSGNFlights.find(f => f.id === id);
+      if (!flight) return;
+
+      const formatted = formatAndValidateTime(val);
+      if (flight[field] !== formatted) {
+        flight[field] = formatted;
+        
+        if (field === 'atd') flight.isAtdEdited = true;
+        if (field === 'ata') flight.isAtaEdited = true;
+
+        flight.isEdited = true;
+        ensureDefaultTimes(flight);
+        saveToLocalStorage();
+        renderTable();
+      }
+    }
+
+    function openDeleteModal() { document.getElementById('deleteModal').style.display = 'flex'; }
+    function closeDeleteModal() { document.getElementById('deleteModal').style.display = 'none'; }
+    function closeDeleteModalOutside(e) { if (e.target.id === 'deleteModal') closeDeleteModal(); }
+
+    function confirmDeleteAll() {
+      allSGNFlights = [];
+      flightNotes = {};
+      saveToLocalStorage();
+
+      timeLabel.textContent = '--:--';
+      searchInput.value = '';
+      isMatchFilterActive = false;
+      directionFilter = '';
+      btnFilter.classList.remove('active');
+      btnFilterArr.classList.remove('active');
+      btnFilterDep.classList.remove('active');
+
+      renderTable();
+      closeDeleteModal();
+    }
+
+    function openNoteModal(flt, reg) {
+      currentSelectedFlightKey = `${normalizeFlightNo(flt)}_${reg.trim().toUpperCase()}`;
+      document.getElementById('modalTitle').textContent = ` ${flt} (${reg})`;
+      
+      const note = flightNotes[currentSelectedFlightKey] || { '1': '', '2': '', 'cargo': '', 'water': false, 'lav': false };
+      document.getElementById('noteField1').value = (note['1'] || '').toUpperCase();
+      document.getElementById('noteField2').value = (note['2'] || '').toUpperCase();
+      document.getElementById('noteFieldCargo').value = (note['cargo'] || '').toUpperCase();
+      document.getElementById('noteFieldWater').checked = !!note.water;
+      document.getElementById('noteFieldLav').checked = !!note.lav;
+
+      document.getElementById('noteModal').style.display = 'flex';
+      updateCargoHighlight();
+      syncScroll();
+    }
+
+    function closeNoteModal() { document.getElementById('noteModal').style.display = 'none'; }
+    function closeNoteModalOutside(e) { if (e.target.id === 'noteModal') closeNoteModal(); }
+
+    function openAirportModal(code, arrivingFlightNo = '') {
+      const cleanCode = code ? code.trim().toUpperCase() : '--';
+      document.getElementById('apCode').textContent = cleanCode;
+      
+      const flightRow = document.getElementById('apFlightRow');
+      const flightVal = document.getElementById('apFlight');
+      
+      if (arrivingFlightNo && arrivingFlightNo.trim() && arrivingFlightNo !== '--') {
+        flightVal.textContent = arrivingFlightNo.trim().toUpperCase();
+        flightRow.style.display = 'flex';
+      } else {
+        flightRow.style.display = 'none';
+      }
+
+      let info = airportDatabase[cleanCode];
+      if (!info) {
+        info = {
+          name: `Sân bay ${cleanCode}`,
+          city: "Đang cập nhật",
+          country: "Quốc tế / Khác",
+          distance: "--",
+          time: "--"
+        };
+      }
+      
+      document.getElementById('apName').textContent = info.name;
+      document.getElementById('apCity').textContent = info.city;
+      document.getElementById('apCountry').textContent = info.country;
+      document.getElementById('apDistance').textContent = info.distance || '--';
+      document.getElementById('apTime').textContent = info.time || '--';
+      
+      document.getElementById('airportModal').style.display = 'flex';
+    }
+
+    function closeAirportModal() {
+      document.getElementById('airportModal').style.display = 'none';
+    }
+
+    function closeAirportModalOutside(e) {
+      if (e.target.id === 'airportModal') {
+        closeAirportModal();
+      }
+    }
+
+    function saveNote() {
+      if (!currentSelectedFlightKey) return;
+      flightNotes[currentSelectedFlightKey] = {
+        '1': document.getElementById('noteField1').value.trim().toUpperCase(),
+        '2': document.getElementById('noteField2').value.trim().toUpperCase(),
+        'cargo': document.getElementById('noteFieldCargo').value.trim().toUpperCase(),
+        'water': document.getElementById('noteFieldWater').checked,
+        'lav': document.getElementById('noteFieldLav').checked
+      };
+      saveToLocalStorage();
+      closeNoteModal();
+      renderTable();
+    }
+
+    function getNoteKey(f) {
+      return `${normalizeFlightNo(f.flt)}_${f.reg.trim().toUpperCase()}`;
+    }
+
+    function hasNote(f) {
+      const note = flightNotes[getNoteKey(f)];
+      if (!note) return false;
+      return !!((note['1'] && note['1'].trim()) || (note['2'] && note['2'].trim()) || (note['cargo'] && note['cargo'].trim()) || note.water || note.lav);
+    }
+
+    function getBadgesHtml(f) {
+      const note = flightNotes[getNoteKey(f)];
+      if (!note) return '';
+      let badges = '';
+      if (note.water) badges += `<div class="badge-stamp badge-done">Đã Xong</div>`;
+      if (note.lav) badges += `<div class="badge-stamp badge-todo">Chưa Làm</div>`;
+      if (note['1'] && note['1'].trim()) badges += `<div class="badge-stamp badge-staff">${escapeHtml(note['1'].trim())}</div>`;
+      if (note['2'] && note['2'].trim()) badges += `<div class="badge-stamp badge-staff">${escapeHtml(note['2'].trim())}</div>`;
+      return badges ? `<div class="badge-stamp-wrapper">${badges}</div>` : '';
+    }
+
+    window.addEventListener('paste', (e) => {
+      if (document.activeElement === searchInput || document.activeElement === noteFieldCargo) return;
+      const clipboardData = e.clipboardData || window.clipboardData;
+      if (clipboardData) {
+        const text = clipboardData.getData('text');
+        if (text && text.trim()) {
+          processData(text);
+          e.preventDefault();
+        }
+      }
+    });
+
+    // BỘ PHÂN TÍCH DỮ LIỆU ĐƯỢC CẢI TIẾN: Bóc tách chính xác ATD/ATA và phân biệt chặt chẽ số hiệu chuyến bay
+    function processData(text) {
+      const lines = text.trim().split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+      if (lines.length === 0) return;
+
+      let parsedFlights = [];
+      
+      let isTabSeparated = lines[0].includes('\t');
+      let firstTokens = isTabSeparated 
+        ? lines[0].split('\t').map(t => t.trim().toUpperCase()) 
+        : lines[0].split(/\t|,|\s{2,}/).map(t => t.toUpperCase()).filter(Boolean);
+
+      let hasHeader = firstTokens.some(t => 
+        t.includes('FLT') || t.includes('DEP') || t.includes('ARR') || 
+        t.includes('STD') || t.includes('STA') || t.includes('ETD') || t.includes('ETA') || 
+        t.includes('ATD') || t.includes('ATA') || t.includes('TAT') || t.includes('TIME')
+      );
+      
+      let startIdx = hasHeader ? 1 : 0;
+      let map = { flt: -1, reg: -1, dep: -1, arr: -1, std: -1, sta: -1, etd: -1, eta: -1, atd: -1, ata: -1, tat: -1, bay: -1 };
+
+      if (hasHeader) {
+        firstTokens.forEach((t, idx) => {
+          if (t.includes('FLT') || t.includes('FLIGHT')) map.flt = idx;
+          else if (t.includes('REG')) map.reg = idx;
+          else if (t === 'DEP' || t.includes('ORIGIN') || t.includes('FROM')) map.dep = idx;
+          else if (t === 'ARR' || t.includes('DEST') || t.includes('TO')) map.arr = idx;
+          else if (t.includes('ATD') || t === 'OFF' || (t.includes('DEP') && (t.includes('ACT') || t.includes('EST') || t.includes('PROJ')))) map.atd = idx;
+          else if (t.includes('ATA') || t === 'ON' || (t.includes('ARR') && (t.includes('ACT') || t.includes('EST') || t.includes('PROJ')))) map.ata = idx;
+          else if (t.includes('ETD')) map.etd = idx;
+          else if (t.includes('ETA')) map.eta = idx;
+          else if (t.includes('STD')) map.std = idx;
+          else if (t.includes('STA')) map.sta = idx;
+          else if (t.includes('TAT') || t === 'TAT') map.tat = idx;
+          else if (t.includes('TIME') && map.std === -1) map.std = idx;
+          else if (t.includes('BAY') || t.includes('GATE') || t.includes('STAND') || t.includes('PARKING')) map.bay = idx;
+        });
+      }
+
+      for (let i = startIdx; i < lines.length; i++) {
+        let line = lines[i];
+        if (!line.toUpperCase().includes('SGN')) continue;
+
+        let isLineTabSeparated = line.includes('\t');
+        let tokens = isLineTabSeparated 
+          ? line.split('\t').map(t => t.trim()) 
+          : line.split(/\t|,|\s{2,}/).map(t => t.trim()).filter(Boolean);
+
+        if (tokens.filter(Boolean).length < 2) continue; 
+
+        let flt = '', reg = '', dep = '', arr = '', std = '', sta = '', etd = '', eta = '', atd = '', ata = '', tat = '', bay = '';
+
+        if (hasHeader) {
+          flt = map.flt !== -1 ? tokens[map.flt] || '' : '';
+          reg = map.reg !== -1 ? tokens[map.reg] || '' : '';
+          dep = map.dep !== -1 ? tokens[map.dep] || '' : '';
+          arr = map.arr !== -1 ? tokens[map.arr] || '' : '';
+          std = map.std !== -1 ? tokens[map.std] || '' : '';
+          sta = map.sta !== -1 ? tokens[map.sta] || '' : '';
+          etd = map.etd !== -1 ? tokens[map.etd] || '' : '';
+          eta = map.eta !== -1 ? tokens[map.eta] || '' : '';
+          atd = map.atd !== -1 ? tokens[map.atd] || '' : '';
+          ata = map.ata !== -1 ? tokens[map.ata] || '' : '';
+          tat = map.tat !== -1 ? tokens[map.tat] || '' : '';
+          bay = map.bay !== -1 ? tokens[map.bay] || '' : '';
+        } 
+        else if (tokens.length >= 12) {
+          flt = tokens[0] || '';
+          reg = tokens[1] || '';
+          dep = tokens[2] || '';
+          arr = tokens[3] || '';
+          std = tokens[4] || '';
+          sta = tokens[5] || '';
+          etd = tokens[6] || '';
+          eta = tokens[7] || '';
+          atd = tokens[8] || '';
+          ata = tokens[9] || '';
+          tat = tokens[10] || '';
+          bay = tokens[11] || '';
+        } else {
+          flt = tokens.find(t => /^[A-Z0-9]{2,3}\d{1,4}$/.test(t)) || tokens[0] || '';
+          reg = tokens.find(t => /^([A-Z0-9\-]{3,10})$/.test(t) && t !== flt && !DOMESTIC_AIRPORTS.has(t)) || tokens[1] || '--';
+          let airportTokens = tokens.filter(t => t && /^[A-Z]{3}$/.test(t.toUpperCase()));
+          if (airportTokens.length >= 2) {
+            dep = airportTokens[0]; 
+            arr = airportTokens[1];
+          } else {
+            let sgnIdx = tokens.findIndex(t => t && t.toUpperCase().includes('SGN'));
+            if (sgnIdx !== -1) {
+              if (sgnIdx <= 2) { dep = 'SGN'; arr = tokens[sgnIdx + 1] || '--'; }
+              else { arr = 'SGN'; dep = tokens[sgnIdx - 1] || '--'; }
+            }
+          }
+          bay = tokens[tokens.length - 1] || '--';
+        }
+
+        if (!flt) flt = tokens.find(t => t && t.trim() !== '') || '--';
+        if (!dep || !arr || dep === '--' || arr === '--') {
+          let airportTokens = tokens.filter(t => t && /^[A-Z]{3}$/.test(t.toUpperCase()));
+          if (airportTokens.length >= 2) {
+            dep = airportTokens[0]; arr = airportTokens[1];
+          } else {
+            let sgnIdx = tokens.findIndex(t => t && t.toUpperCase().includes('SGN'));
+            if (sgnIdx !== -1) {
+              if (sgnIdx <= 2) { dep = 'SGN'; arr = tokens[sgnIdx + 1] || '--'; }
+              else { arr = 'SGN'; dep = tokens[sgnIdx - 1] || '--'; }
+            }
+          }
+        }
+
+        if ((dep || '').toUpperCase().includes('SGN') || (arr || '').toUpperCase().includes('SGN')) {
+          if (!reg || reg === '--') {
+            let potentialReg = tokens.find(t => t && (t.startsWith('VN') || t.length >= 4) && t !== flt && t !== dep && t !== arr);
+            if (potentialReg) reg = potentialReg;
+          }
+          if (!bay || bay === '--') bay = tokens[tokens.length - 1] || '--';
+
+          let isDepSGN = (dep || '').toUpperCase().includes('SGN');
+          let isArrSGN = (arr || '').toUpperCase().includes('SGN');
+
+          if (isDepSGN && !isArrSGN) {
+            sta = '--';
+            eta = '--';
+            ata = '--';
+          } else if (isArrSGN && !isDepSGN) {
+            std = '--';
+            etd = '--';
+            atd = '--';
+          }
+
+          let parsedItem = {
+            flt: flt,
+            reg: reg || '--',
+            dep: dep || '--',
+            arr: arr || '--',
+            std: formatAndValidateTime(std) || '--',
+            sta: formatAndValidateTime(sta) || '--',
+            etd: formatAndValidateTime(etd) || '--',
+            eta: formatAndValidateTime(eta) || '--',
+            atd: formatAndValidateTime(atd) || '--',
+            ata: formatAndValidateTime(ata) || '--',
+            tat: formatTAT(tat) || '--',
+            bay: bay || '--'
+          };
+
+          ensureDefaultTimes(parsedItem);
+          parsedFlights.push(parsedItem);
+        }
+      }
+
+      parsedFlights.forEach(newF => {
+        const normFlt = normalizeFlightNo(newF.flt);
+        const existingIndex = allSGNFlights.findIndex(f => normalizeFlightNo(f.flt) === normFlt);
+
+        if (existingIndex !== -1) {
+          let existing = allSGNFlights[existingIndex];
+          if (isValidTimeVal(newF.reg) && newF.reg !== '--') existing.reg = newF.reg;
+          if (isValidTimeVal(newF.dep) && newF.dep !== '--') existing.dep = newF.dep;
+          if (isValidTimeVal(newF.arr) && newF.arr !== '--') existing.arr = newF.arr;
+          if (isValidTimeVal(newF.bay) && newF.bay !== '--') existing.bay = newF.bay;
+
+          if (isValidTimeVal(newF.atd)) {
+            existing.atd = newF.atd;
+            existing.isAtdEdited = true;
+          }
+          if (isValidTimeVal(newF.ata)) {
+            existing.ata = newF.ata;
+            existing.isAtaEdited = true;
+          }
+
+          if (newF.etd) existing.etd = newF.etd;
+          if (newF.eta) existing.eta = newF.eta;
+          if (newF.std) existing.std = newF.std;
+          if (newF.sta) existing.sta = newF.sta;
+          if (newF.tat) existing.tat = newF.tat;
+          ensureDefaultTimes(existing);
+        } else {
+          allSGNFlights.push({ 
+            id: Date.now() + '_' + Math.random().toString(36).substr(2, 5), 
+            ...newF, 
+            isEdited: false,
+            isAtdEdited: isValidTimeVal(newF.atd),
+            isAtaEdited: isValidTimeVal(newF.ata)
+          });
+        }
+      });
+
+      searchInput.value = '';
+      isMatchFilterActive = false;
+      directionFilter = '';
+      btnFilter.classList.remove('active');
+      btnFilterArr.classList.remove('active');
+      btnFilterDep.classList.remove('active');
+
+      let now = new Date();
+      let timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+      timeLabel.textContent = timeStr;
+
+      saveToLocalStorage();
+      renderTable();
+    }
+
+    function toggleMatchFilter() {
+      isMatchFilterActive = !isMatchFilterActive;
+      btnFilter.classList.toggle('active', isMatchFilterActive);
+      renderTable();
+    }
+
+    function toggleDirectionFilter(type) {
+      directionFilter = (directionFilter === type) ? '' : type;
+      btnFilterArr.classList.toggle('active', directionFilter === 'ARR');
+      btnFilterDep.classList.toggle('active', directionFilter === 'DEP');
+      renderTable();
+    }
+
+    function getFlightProcessedInfo(f) {
+      const isDepSGN = f.dep.toUpperCase().includes('SGN');
+      const isArrSGN = f.arr.toUpperCase().includes('SGN');
+      let displayBay = f.bay;
+
+      if (isDepSGN && displayBay.includes('-')) displayBay = displayBay.split('-')[0].trim();
+      else if (isArrSGN && displayBay.includes('-')) displayBay = displayBay.split('-')[1]?.trim() || displayBay;
+
+      return { isDepSGN, isArrSGN, displayBay: displayBay.toUpperCase(), reg: f.reg.trim().toUpperCase() };
+    }
+
+    function timeToMinutes(str) {
+      if (!str || str === '--') return -1;
+      let cleanStr = str.replace(/[^0-9:]/g, '');
+      if (!cleanStr) return -1;
+      let clean = cleanStr.replace(':', '').trim().padStart(4, '0');
+      let h = parseInt(clean.substring(0, 2), 10);
+      let m = parseInt(clean.substring(2, 4), 10);
+      return (isNaN(h) || isNaN(m)) ? -1 : h * 60 + m;
+    }
+
+    function getEffectiveTimeMinutes(f) {
+      const priorityInfo = getPriorityTimeInfo(f);
+      const mins = timeToMinutes(priorityInfo.time);
+      return mins === -1 ? 9999 : mins;
+    }
+
+    function getRelativeTimeMins(f) {
+      const currentMins = new Date().getHours() * 60 + new Date().getMinutes();
+      const effMins = getEffectiveTimeMinutes(f);
+      if (effMins === 9999) return 9999;
+      return (effMins - currentMins + 1440) % 1440;
+    }
+
+    function isUpcomingFlight(f) {
+      const isDepSGN = f.dep && f.dep.toUpperCase().includes('SGN');
+      const isArrSGN = f.arr && f.arr.toUpperCase().includes('SGN');
+
+      const currentMins = new Date().getHours() * 60 + new Date().getMinutes();
+
+      let isDepUpcoming = false;
+      let isArrUpcoming = false;
+
+      if (isDepSGN) {
+        const depTimeStr = isValidTimeVal(f.atd) ? f.atd : (isValidTimeVal(f.etd) ? f.etd : f.std);
+        const depMins = timeToMinutes(depTimeStr);
+        if (depMins !== -1) {
+          let diff = (depMins - currentMins + 1440) % 1440;
+          isDepUpcoming = diff >= 0 && diff < 720;
+        } else {
+          isDepUpcoming = true;
+        }
+      }
+
+      if (isArrSGN) {
+        const arrTimeStr = isValidTimeVal(f.ata) ? f.ata : (isValidTimeVal(f.eta) ? f.eta : f.sta);
+        const arrMins = timeToMinutes(arrTimeStr);
+        if (arrMins !== -1) {
+          let diff = (arrMins - currentMins + 1440) % 1440;
+          isArrUpcoming = diff >= 0 && diff < 720;
+        } else {
+          isArrUpcoming = true;
+        }
+      }
+
+      return { isDepUpcoming, isArrUpcoming };
+    }
+
+    function updateSummaryCounts(flightsList) {
+      let depCount = 0;
+      let depAlertCount = 0;
+      let arrCount = 0;
+      let arrAlertCount = 0;
+
+      flightsList.forEach(f => {
+        const info = getFlightProcessedInfo(f);
+        const { isDepUpcoming, isArrUpcoming } = isUpcomingFlight(f);
+
+        if (isDepUpcoming) {
+          depCount++;
+          if (isWithinAlertWindow(f, { isDepSGN: true, isArrSGN: false })) {
+            depAlertCount++;
+          }
+        }
+
+        if (isArrUpcoming) {
+          arrCount++;
+          if (isWithinAlertWindow(f, { isDepSGN: false, isArrSGN: true })) {
+            arrAlertCount++;
+          }
+        }
+      });
+
+      countLabel.textContent = `Chưa đi: ${depAlertCount}/${depCount} | Chưa đến: ${arrAlertCount}/${arrCount}`;
+    }
+
+    function isWithinAlertWindow(f, info) {
+      const currentMins = new Date().getHours() * 60 + new Date().getMinutes();
+      
+      let targetTime = '--';
+      let threshold = 0;
+
+      if (info && info.isDepSGN) {
+        targetTime = isValidTimeVal(f.atd) ? f.atd : (isValidTimeVal(f.etd) ? f.etd : f.std);
+        threshold = 90;
+      } else if (info && info.isArrSGN) {
+        targetTime = isValidTimeVal(f.ata) ? f.ata : (isValidTimeVal(f.eta) ? f.eta : f.sta);
+        threshold = 60;
+      }
+
+      let flightMins = timeToMinutes(targetTime);
+      if (flightMins === -1) return false;
+
+      let diff = (flightMins - currentMins + 1440) % 1440;
+
+      return (diff > 0 && diff <= threshold);
+    }
+
+    function getItemAlertInfo(item) {
+      const currentMins = new Date().getHours() * 60 + new Date().getMinutes();
+      if (item.isGroup) {
+        let alertDiffs = [];
+        item.flights.forEach(sub => {
+          if (isWithinAlertWindow(sub.f, sub)) {
+            let tStr = sub.isDepSGN ? (isValidTimeVal(sub.f.atd) ? sub.f.atd : sub.f.std) : (sub.isArrSGN ? (isValidTimeVal(sub.f.ata) ? sub.f.ata : sub.f.sta) : '--');
+            let mins = timeToMinutes(tStr);
+            if (mins !== -1) {
+              alertDiffs.push((mins - currentMins + 1440) % 1440);
+            }
+          }
+        });
+        if (alertDiffs.length > 0) {
+          return { hasAlert: true, minAlertTime: Math.min(...alertDiffs) };
+        }
+        return { hasAlert: false, minAlertTime: 9999 };
+      } else {
+        if (isWithinAlertWindow(item.f, item)) {
+          let tStr = item.isDepSGN ? (isValidTimeVal(item.f.atd) ? item.f.atd : item.f.std) : (item.isArrSGN ? (isValidTimeVal(item.f.ata) ? item.f.ata : item.f.sta) : '--');
+          let mins = timeToMinutes(tStr);
+          let diff = mins !== -1 ? (mins - currentMins + 1440) % 1440 : 9999;
+          return { hasAlert: true, minAlertTime: diff };
+        }
+        return { hasAlert: false, minAlertTime: 9999 };
+      }
+    }
+
+    function getTimeCellHtml(f, info, field, val, alert) {
+      let cls = '';
+      if (field === 'atd' && info.isDepSGN) {
+        cls = alert ? 'sgn-dep-alert' : 'sgn-dep';
+      } else if (field === 'ata' && info.isArrSGN) {
+        cls = alert ? 'sgn-arr-alert' : 'sgn-arr';
+      }
+
+      let displayVal = val || '--';
+      if (field === 'ata' && typeof displayVal === 'string') {
+        displayVal = displayVal.replace(/E/gi, '');
+      }
+
+      return `
+        <div class="${cls}" style="padding: 2px 0;">
+          <input type="text" class="time-input ${cls}" value="${displayVal}" maxLength="15"
+            onblur="onTimeBlur('${f.id}', '${field}', this.value)"
+            onkeydown="if(event.key==='Enter') this.blur()"/>
+        </div>
+      `;
+    }
+
+    function getFilteredList() {
+      const q = searchInput.value.toLowerCase().trim();
+      let flights = [...allSGNFlights];
+
+      if (directionFilter === 'ARR') flights = flights.filter(f => f.arr.toUpperCase().includes('SGN'));
+      else if (directionFilter === 'DEP') flights = flights.filter(f => f.dep.toUpperCase().includes('SGN'));
+
+      if (q) {
+        flights = flights.filter(f => {
+          const priorityInfo = getPriorityTimeInfo(f);
+          return (f.flt.toLowerCase().includes(q) || f.reg.toLowerCase().includes(q) || f.dep.toLowerCase().includes(q) ||
+                  f.arr.toLowerCase().includes(q) || priorityInfo.time.toLowerCase().includes(q) || f.bay.toLowerCase().includes(q));
+        });
+      }
+
+      const groups = {};
+      const singleItems = [];
+
+      flights.forEach(f => {
+        const info = getFlightProcessedInfo(f);
+        const reg = info.reg;
+        const bay = info.displayBay;
+        if (reg && reg !== '--' && bay && bay !== '--') {
+          const key = `${reg}_${bay}`;
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(f);
+        } else {
+          singleItems.push(f);
+        }
+      });
+
+      let combinedItems = [];
+
+      for (let key in groups) {
+        if (groups[key].length > 1) {
+          groups[key].sort((a, b) => {
+            const infoA = getFlightProcessedInfo(a);
+            const infoB = getFlightProcessedInfo(b);
+
+            if (infoA.isArrSGN !== infoB.isArrSGN) {
+              return infoA.isArrSGN ? -1 : 1;
+            }
+
+            return getRelativeTimeMins(a) - getRelativeTimeMins(b);
+          });
+
+          combinedItems.push({
+            isGroup: true,
+            flights: groups[key].map(f => ({ f, ...getFlightProcessedInfo(f) }))
+          });
+        } else {
+          singleItems.push(groups[key][0]);
+        }
+      }
+
+      if (isMatchFilterActive) {
+        combinedItems = combinedItems.filter(item => item.isGroup);
+        combinedItems.sort((a, b) => {
+          const alertA = getItemAlertInfo(a);
+          const alertB = getItemAlertInfo(b);
+          if (alertA.hasAlert !== alertB.hasAlert) {
+            return alertA.hasAlert ? -1 : 1;
+          }
+          if (alertA.hasAlert && alertB.hasAlert) {
+            if (alertA.minAlertTime !== alertB.minAlertTime) {
+              return alertA.minAlertTime - alertB.minAlertTime;
+            }
+          }
+          return getRelativeTimeMins(a.flights[0].f) - getRelativeTimeMins(b.flights[0].f);
+        });
+
+        let groupedTotalCount = 0;
+        combinedItems.forEach(g => { groupedTotalCount += g.flights.length; });
+        return { items: combinedItems, isGroupedMode: true, totalFlightsCount: groupedTotalCount, rawFilteredFlights: flights };
+      }
+
+      let mappedSingles = singleItems.map(f => ({
+        isGroup: false,
+        f: f,
+        ...getFlightProcessedInfo(f)
+      }));
+
+      let allDisplayList = [...combinedItems, ...mappedSingles];
+
+      allDisplayList.sort((a, b) => {
+        const alertA = getItemAlertInfo(a);
+        const alertB = getItemAlertInfo(b);
+
+        if (alertA.hasAlert !== alertB.hasAlert) {
+          return alertA.hasAlert ? -1 : 1;
+        }
+
+        if (alertA.hasAlert && alertB.hasAlert) {
+          if (alertA.minAlertTime !== alertB.minAlertTime) {
+            return alertA.minAlertTime - alertB.minAlertTime;
+          }
+        }
+
+        const timeA = a.isGroup ? getRelativeTimeMins(a.flights[0].f) : getRelativeTimeMins(a.f);
+        const timeB = b.isGroup ? getRelativeTimeMins(b.flights[0].f) : getRelativeTimeMins(b.f);
+
+        return timeA - timeB;
+      });
+
+      let totalFlightCount = 0;
+      allDisplayList.forEach(item => {
+        if (item.isGroup) totalFlightCount += item.flights.length;
+        else totalFlightCount += 1;
+      });
+
+      return { items: allDisplayList, isGroupedMode: false, totalFlightsCount: totalFlightCount, rawFilteredFlights: flights };
+    }
+
+    function renderTable() {
+      const { items, totalFlightsCount, rawFilteredFlights } = getFilteredList();
+
+      updateSummaryCounts(rawFilteredFlights || []);
+
+      if (items.length === 0) {
+        tableBody.innerHTML = `
+          <tr>
+            <td colspan="8">
+              <div class="empty-state">
+                ✈️<br>Chưa có dữ liệu chuyến bay phù hợp.
+              </div>
+            </td>
+          </tr>`;
+        return;
+      }
+
+      let html = '';
+
+      items.forEach(item => {
+        if (item.isGroup) {
+          const flights = item.flights;
+          const hasAnyNote = flights.some(sub => hasNote(sub.f));
+          const noteClass = hasAnyNote ? 'has-note' : '';
+          const commonReg = formatReg(flights[0].f.reg);
+          const commonBay = flights[0].displayBay;
+
+          const nearestArrGroup = (directionFilter === 'DEP' && flights.length > 0) ? getNearestPriorArrival(flights[0].f) : null;
+          const regOnClickGroup = (directionFilter === 'DEP' && nearestArrGroup) 
+            ? `onclick="openAirportModal('${nearestArrGroup.dep}', '${nearestArrGroup.flt}')" style="cursor: pointer; font-weight:700; font-size:13px; color:var(--primary); vertical-align: middle;" title="Xem thông tin sân bay ${nearestArrGroup.dep} và chuyến đến ${nearestArrGroup.flt}"`
+            : `style="font-weight:700; font-size:13px; color:#0f172a; vertical-align: middle;"`;
+
+          const fltHtml = flights.map(sub => {
+            let fltClass = sub.isDepSGN ? 'sgn-dep' : (sub.isArrSGN ? 'sgn-arr' : '');
+            
+            let intFrameClass = '';
+            if (sub.isDepSGN && isInternationalAirport(sub.f.arr)) {
+              intFrameClass = 'int-dep-frame';
+            } else if (sub.isArrSGN && isInternationalAirport(sub.f.dep)) {
+              intFrameClass = 'int-arr-frame';
+            }
+
+            return `<div onclick="openNoteModal('${sub.f.flt}', '${sub.f.reg}')" style="position: relative; margin: 0 -8px; padding: 2px 8px; cursor: pointer;" title="Nhấn để mở ghi chú">
+              <div class="${fltClass} ${intFrameClass}">${sub.f.flt}</div>
+              ${getBadgesHtml(sub.f)}
+            </div>`;
+          }).join('<div class="cell-divider"></div>');
+
+          const depHtml = flights.map(sub => getAirportHtml(sub.f.dep, sub.isDepSGN ? 'sgn-dep' : '')).join('<div class="cell-divider"></div>');
+          const arrHtml = flights.map(sub => getAirportHtml(sub.f.arr, sub.isArrSGN ? 'sgn-arr' : '')).join('<div class="cell-divider"></div>');
+          
+          const atdHtml = flights.map(sub => getTimeCellHtml(sub.f, sub, 'atd', sub.f.atd, isWithinAlertWindow(sub.f, sub))).join('<div class="cell-divider"></div>');
+          const ataHtml = flights.map(sub => {
+            if (directionFilter === 'DEP') {
+              return getAtaCellHtmlForDep(sub.f);
+            }
+            return getTimeCellHtml(sub.f, sub, 'ata', sub.f.ata, isWithinAlertWindow(sub.f, sub));
+          }).join('<div class="cell-divider"></div>');
+          const tatHtml = flights.map(sub => `<div style="padding: 2px 0;">${sub.f.tat || '--'}</div>`).join('<div class="cell-divider"></div>');
+
+          html += `
+            <tr class="${noteClass}">
+              <td class="col-flt">${fltHtml}</td>
+              <td ${regOnClickGroup}>
+                <span>${commonReg}</span>
+              </td>
+              <td>${depHtml}</td>
+              <td>${arrHtml}</td>
+              <td>${atdHtml}</td>
+              <td>${ataHtml}</td>
+              <td>${tatHtml}</td>
+              <td style="font-weight:700; font-size:14px; color:#0f172a; vertical-align: middle;">${commonBay}</td>
+            </tr>
+          `;
+        } else {
+          const f = item.f;
+          const alert = isWithinAlertWindow(f, item);
+          const noteClass = hasNote(f) ? 'has-note' : '';
+          let depClass = item.isDepSGN ? 'sgn-dep' : '';
+          let arrClass = item.isArrSGN ? 'sgn-arr' : '';
+          let fltClass = item.isDepSGN ? 'sgn-dep' : (item.isArrSGN ? 'sgn-arr' : '');
+
+          let intFrameClass = '';
+          if (item.isDepSGN && isInternationalAirport(f.arr)) {
+            intFrameClass = 'int-dep-frame';
+          } else if (item.isArrSGN && isInternationalAirport(f.dep)) {
+            intFrameClass = 'int-arr-frame';
+          }
+
+          let ataCellContent = '';
+          if (directionFilter === 'DEP') {
+            ataCellContent = getAtaCellHtmlForDep(f);
+          } else {
+            ataCellContent = getTimeCellHtml(f, item, 'ata', f.ata, alert);
+          }
+
+          const nearestArrSingle = directionFilter === 'DEP' ? getNearestPriorArrival(f) : null;
+          const regOnClickSingle = (directionFilter === 'DEP' && nearestArrSingle)
+            ? `onclick="openAirportModal('${nearestArrSingle.dep}', '${nearestArrSingle.flt}')" style="cursor: pointer; font-weight:700; font-size:13px; color:var(--primary); vertical-align: middle;" title="Xem thông tin sân bay ${nearestArrSingle.dep} và chuyến đến ${nearestArrSingle.flt}"`
+            : `style="font-weight:700; font-size:13px; color:#0f172a; vertical-align: middle;"`;
+
+          html += `
+            <tr class="${noteClass}">
+              <td class="col-flt ${fltClass}" style="position: relative;" onclick="openNoteModal('${f.flt}', '${f.reg}')" title="Nhấn để mở ghi chú">
+                <div class="${intFrameClass}">${f.flt}</div>
+                ${getBadgesHtml(f)}
+              </td>
+              <td ${regOnClickSingle}>
+                <span>${formatReg(f.reg)}</span>
+              </td>
+              <td>${getAirportHtml(f.dep, depClass)}</td>
+              <td>${getAirportHtml(f.arr, arrClass)}</td>
+              <td>${getTimeCellHtml(f, item, 'atd', f.atd, alert)}</td>
+              <td>${ataCellContent}</td>
+              <td>${f.tat || '--'}</td>
+              <td class="${fltClass}">${item.displayBay}</td>
+            </tr>
+          `;
+        }
+      });
+
+      tableBody.innerHTML = html;
+    }
+  </script>
+</body>
+</html>
