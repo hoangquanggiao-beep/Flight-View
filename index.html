@@ -884,7 +884,7 @@
           oninput="renderTable()"
         >
       </div>
-      <button class="btn-delete" onclick="openDeleteModal()" title="Xoá toàn bộ dữ liệu">🗑️</button>
+      <button class="btn-delete" onclick="openDeleteModal()" title="Xoá toàn bộ dữ liệu ca hiện tại">🗑️</button>
     </div>
 
     <div class="summary-bar">
@@ -896,7 +896,7 @@
           <select id="shiftSelect" class="shift-select" onchange="onShiftSelectChange(this.value)" title="Chọn ca / phòng đồng bộ"></select>
           <button type="button" class="btn-cloud" onclick="openAddShiftModal()" title="Thêm ca làm việc mới">+ Ca</button>
           <button type="button" class="btn-cloud" onclick="renameCurrentShift()" title="Sửa tên hiển thị ca đang chọn">Sửa</button>
-          <button type="button" id="btnDeleteCustomShift" class="btn-cloud btn-cloud-danger" onclick="deleteCustomShift()" title="Xoá ca tuỳ chỉnh khỏi danh sách">Xoá</button>
+          <button type="button" id="btnDeleteCustomShift" class="btn-cloud btn-cloud-danger" onclick="deleteCustomShift()" title="Xoá ca tuỳ chỉnh khỏi danh sách">Xóa</button>
           <button type="button" class="btn-cloud" onclick="openCloudModal()" title="Cấu hình Firebase Realtime Database & Phòng đồng bộ">☁️</button>
         </div>
       </div>
@@ -1005,7 +1005,7 @@
         </div>
 
         <div style="font-size: 11.5px; color: #64748b; line-height: 1.4;">
-          Tạo xong sẽ tự chuyển sang ca mới để quản lý dữ liệu riêng hoặc đồng bộ theo mã phòng.
+          Mỗi ca sẽ có dữ liệu lịch bay, giờ ATD/ATA và ghi chú riêng biệt hoàn toàn.
         </div>
       </div>
       <div class="modal-confirm-btns">
@@ -1062,8 +1062,8 @@
   <div id="deleteModal" class="modal-overlay" style="display: none;" onclick="closeDeleteModalOutside(event)">
     <div class="modal-confirm-card">
       <div class="modal-confirm-icon">🗑️</div>
-      <div class="modal-confirm-title">Xoá toàn bộ dữ liệu?</div>
-      <div class="modal-confirm-desc">Hành động này sẽ xoá sạch các chuyến bay và ghi chú hiện tại trên cả phòng đồng bộ.</div>
+      <div class="modal-confirm-title">Xoá toàn bộ dữ liệu ca này?</div>
+      <div class="modal-confirm-desc">Hành động này sẽ xoá sạch các chuyến bay và ghi chú của <b>ca đang chọn</b> (không ảnh hưởng các ca khác).</div>
       <div class="modal-confirm-btns">
         <button class="btn-cancel-modal" onclick="closeDeleteModal()">Hủy</button>
         <button class="btn-confirm-modal" onclick="confirmDeleteAll()">Xoá ngay</button>
@@ -1090,7 +1090,7 @@
         </div>
 
         <div style="font-size: 11.5px; color: #64748b; line-height: 1.4;">
-          Mọi người dùng chung <b>Database URL</b> và <b>Mã phòng</b> sẽ tự động đồng bộ chuyến bay, giờ ATD/ATA, ghi chú và Hành lý & Cargo.
+          Mỗi <b>Mã phòng</b> lưu và đồng bộ độc lập trên Firebase. Đổi mã phòng sẽ tách sang dữ liệu của phòng đó.
         </div>
       </div>
       <div class="modal-confirm-btns">
@@ -1101,10 +1101,6 @@
   </div>
 
   <script>
-    // =========================================================================
-    // CẤU HÌNH FIREBASE REALTIME DATABASE CHO ĐỒNG BỘ NHIỀU NGƯỜI
-    // Dán Database URL của bạn vào databaseURL (ví dụ: "https://abc-rtdb.firebaseio.com")
-    // =========================================================================
     const FIREBASE_CONFIG = {
       databaseURL: "https://flightview-57997-default-rtdb.asia-southeast1.firebasedatabase.app",
       room: "sgn_live_board"
@@ -1134,9 +1130,6 @@
     const shiftSelect = document.getElementById('shiftSelect');
     const btnDeleteCustomShift = document.getElementById('btnDeleteCustomShift');
 
-    const STORAGE_KEY_FLIGHTS = 'sgn_flights_json';
-    const STORAGE_KEY_NOTES = 'sgn_flight_notes';
-    const STORAGE_KEY_TIME = 'sgn_update_time';
     const STORAGE_KEY_CLOUD_URL = 'sgn_firebase_db_url';
     const STORAGE_KEY_CLOUD_ROOM = 'sgn_firebase_room';
     const STORAGE_KEY_SHIFTS = 'sgn_saved_shifts';
@@ -1213,12 +1206,11 @@
     let directionFilter = '';
     let currentSelectedFlightKey = '';
 
-    // Trạng thái đồng bộ Firebase
     let firebaseEventSource = null;
     let firebaseReconnectTimer = null;
     let pendingRemoteSnapshot = null;
     let isRemoteUpdating = false;
-    let lastLocalWriteTime = 0;
+    let activeStreamRoom = '';
 
     function sanitizeRoomCode(raw) {
       return (raw || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -1234,6 +1226,15 @@
       const savedRoom = localStorage.getItem(STORAGE_KEY_CLOUD_ROOM);
       const rawRoom = (savedRoom !== null ? savedRoom : FIREBASE_CONFIG.room || 'sgn_live_board').trim();
       return sanitizeRoomCode(rawRoom) || 'sgn_live_board';
+    }
+
+    function getRoomStorageKeys(room) {
+      const safeRoom = sanitizeRoomCode(room) || 'sgn_live_board';
+      return {
+        flights: `sgn_room_${safeRoom}_flights_json`,
+        notes: `sgn_room_${safeRoom}_flight_notes`,
+        time: `sgn_room_${safeRoom}_update_time`
+      };
     }
 
     function readCustomShiftsStorage() {
@@ -1335,8 +1336,31 @@
       }
     }
 
+    function loadRoomLocalData(room) {
+      const keys = getRoomStorageKeys(room);
+      const savedFlights = localStorage.getItem(keys.flights);
+      const savedNotes = localStorage.getItem(keys.notes);
+      const savedTime = localStorage.getItem(keys.time);
+
+      let parsedFlights = [];
+      let parsedNotes = {};
+
+      if (savedFlights) {
+        try { parsedFlights = JSON.parse(savedFlights); } catch (e) { parsedFlights = []; }
+      }
+      if (savedNotes) {
+        try { parsedNotes = normalizeNotesObject(JSON.parse(savedNotes)); } catch (e) { parsedNotes = {}; }
+      }
+
+      allSGNFlights = normalizeFlightsArray(parsedFlights);
+      flightNotes = parsedNotes;
+      timeLabel.textContent = savedTime || '--:--';
+    }
+
     async function switchToRoom(newRoom, customLabel = '') {
       const cleanRoom = sanitizeRoomCode(newRoom) || 'sgn_live_board';
+      pendingRemoteSnapshot = null;
+
       localStorage.setItem(STORAGE_KEY_CLOUD_ROOM, cleanRoom);
       if (customLabel) {
         saveShiftToList(cleanRoom, customLabel);
@@ -1344,23 +1368,13 @@
         saveShiftToList(cleanRoom, '');
       }
       renderShiftDropdown();
-      connectFirebaseRealtime();
 
-      const url = getRoomEndpoint();
-      if (url && allSGNFlights.length > 0) {
-        try {
-          const res = await fetch(url, { cache: 'no-store' });
-          if (res.ok) {
-            const remoteData = await res.json();
-            const hasRemoteFlights = Array.isArray(remoteData?.flights)
-              ? remoteData.flights.length > 0
-              : (remoteData?.flights && Object.keys(remoteData.flights).length > 0);
-            if (!hasRemoteFlights) {
-              await pushFullStateToFirebase();
-            }
-          }
-        } catch (e) {}
-      }
+      // Nạp sạch dữ liệu riêng của phòng mới
+      loadRoomLocalData(cleanRoom);
+      searchInput.value = '';
+      renderTable();
+
+      connectFirebaseRealtime();
     }
 
     function onShiftSelectChange(selectedRoom) {
@@ -1407,10 +1421,10 @@
       await switchToRoom(cleanRoom, displayLabel);
     }
 
-    function getRoomEndpoint(subPath = '') {
+    function getRoomEndpoint(subPath = '', roomOverride = '') {
       const baseUrl = getActiveDatabaseURL();
       if (!baseUrl) return '';
-      const room = getActiveRoomName();
+      const room = sanitizeRoomCode(roomOverride) || getActiveRoomName();
       const cleanSub = subPath ? '/' + subPath.replace(/^\/+|\/+$/g, '') : '';
       return `${baseUrl}/${room}${cleanSub}.json`;
     }
@@ -1448,16 +1462,8 @@
       } else {
         localStorage.removeItem(STORAGE_KEY_CLOUD_URL);
       }
-      localStorage.setItem(STORAGE_KEY_CLOUD_ROOM, newRoom);
-      saveShiftToList(newRoom, '');
-      renderShiftDropdown();
-
       closeCloudModal();
-      connectFirebaseRealtime();
-
-      if (getActiveDatabaseURL() && allSGNFlights.length > 0) {
-        await pushFullStateToFirebase();
-      }
+      await switchToRoom(newRoom, '');
     }
 
     function isUserEditingNow() {
@@ -1528,14 +1534,18 @@
       });
     }
 
-    function applyRemoteRoomData(data) {
+    function applyRemoteRoomData(data, targetRoom) {
+      const roomForSnapshot = sanitizeRoomCode(targetRoom) || getActiveRoomName();
+      if (roomForSnapshot !== getActiveRoomName()) return;
+
       if (isUserEditingNow()) {
-        pendingRemoteSnapshot = data || { flights: [], notes: {}, updateTime: '--:--' };
+        pendingRemoteSnapshot = { room: roomForSnapshot, data: data || { flights: [], notes: {}, updateTime: '--:--' } };
         return;
       }
 
       isRemoteUpdating = true;
       try {
+        const keys = getRoomStorageKeys(roomForSnapshot);
         if (!data || typeof data !== 'object') {
           allSGNFlights = [];
           flightNotes = {};
@@ -1546,9 +1556,9 @@
           timeLabel.textContent = data.updateTime || '--:--';
         }
 
-        localStorage.setItem(STORAGE_KEY_FLIGHTS, JSON.stringify(allSGNFlights));
-        localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(flightNotes));
-        localStorage.setItem(STORAGE_KEY_TIME, timeLabel.textContent);
+        localStorage.setItem(keys.flights, JSON.stringify(allSGNFlights));
+        localStorage.setItem(keys.notes, JSON.stringify(flightNotes));
+        localStorage.setItem(keys.time, timeLabel.textContent);
 
         renderTable();
         setSyncStatus('online', 'Live');
@@ -1557,19 +1567,20 @@
       }
     }
 
-    async function fetchRoomOnceFromFirebase() {
-      const url = getRoomEndpoint();
+    async function fetchRoomOnceFromFirebase(targetRoom) {
+      const room = sanitizeRoomCode(targetRoom) || getActiveRoomName();
+      const url = getRoomEndpoint('', room);
       if (!url) return;
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
-      applyRemoteRoomData(data);
+      applyRemoteRoomData(data, room);
     }
 
-    async function pushFullStateToFirebase() {
-      const url = getRoomEndpoint();
+    async function pushFullStateToFirebase(targetRoom) {
+      const room = sanitizeRoomCode(targetRoom) || getActiveRoomName();
+      const url = getRoomEndpoint('', room);
       if (!url) return;
-      lastLocalWriteTime = Date.now();
       setSyncStatus('syncing', 'Sync');
       try {
         const payload = {
@@ -1584,16 +1595,20 @@
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setSyncStatus('online', 'Live');
+        if (room === getActiveRoomName()) {
+          setSyncStatus('online', 'Live');
+        }
       } catch (err) {
-        setSyncStatus('offline', 'Offline');
+        if (room === getActiveRoomName()) {
+          setSyncStatus('offline', 'Offline');
+        }
       }
     }
 
-    async function pushPatchToFirebase(partialPayload) {
-      const url = getRoomEndpoint();
+    async function pushPatchToFirebase(partialPayload, targetRoom) {
+      const room = sanitizeRoomCode(targetRoom) || getActiveRoomName();
+      const url = getRoomEndpoint('', room);
       if (!url) return;
-      lastLocalWriteTime = Date.now();
       setSyncStatus('syncing', 'Sync');
       try {
         const res = await fetch(url, {
@@ -1602,9 +1617,13 @@
           body: JSON.stringify({ ...partialPayload, updatedAt: Date.now() })
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setSyncStatus('online', 'Live');
+        if (room === getActiveRoomName()) {
+          setSyncStatus('online', 'Live');
+        }
       } catch (err) {
-        setSyncStatus('offline', 'Offline');
+        if (room === getActiveRoomName()) {
+          setSyncStatus('offline', 'Offline');
+        }
       }
     }
 
@@ -1618,7 +1637,9 @@
         firebaseReconnectTimer = null;
       }
 
-      const sseUrl = getRoomEndpoint();
+      const currentRoom = getActiveRoomName();
+      activeStreamRoom = currentRoom;
+      const sseUrl = getRoomEndpoint('', currentRoom);
       if (!sseUrl) {
         setSyncStatus('', 'Local');
         return;
@@ -1626,8 +1647,10 @@
 
       setSyncStatus('syncing', 'Sync');
 
-      fetchRoomOnceFromFirebase().catch(() => {
-        setSyncStatus('offline', 'Offline');
+      fetchRoomOnceFromFirebase(currentRoom).catch(() => {
+        if (getActiveRoomName() === currentRoom) {
+          setSyncStatus('offline', 'Offline');
+        }
       });
 
       try {
@@ -1635,34 +1658,41 @@
         firebaseEventSource = es;
 
         es.addEventListener('put', async (event) => {
+          if (getActiveRoomName() !== currentRoom) return;
           try {
             const parsed = JSON.parse(event.data);
             if (parsed.path === '/') {
-              applyRemoteRoomData(parsed.data);
+              applyRemoteRoomData(parsed.data, currentRoom);
             } else {
-              await fetchRoomOnceFromFirebase();
+              await fetchRoomOnceFromFirebase(currentRoom);
             }
           } catch (e) {}
         });
 
         es.addEventListener('patch', async () => {
+          if (getActiveRoomName() !== currentRoom) return;
           try {
-            await fetchRoomOnceFromFirebase();
+            await fetchRoomOnceFromFirebase(currentRoom);
           } catch (e) {}
         });
 
         es.onopen = () => {
-          setSyncStatus('online', 'Live');
+          if (getActiveRoomName() === currentRoom) {
+            setSyncStatus('online', 'Live');
+          }
         };
 
         es.onerror = () => {
+          if (getActiveRoomName() !== currentRoom) return;
           setSyncStatus('offline', 'Retry');
           if (firebaseEventSource) {
             firebaseEventSource.close();
             firebaseEventSource = null;
           }
           firebaseReconnectTimer = setTimeout(() => {
-            connectFirebaseRealtime();
+            if (getActiveRoomName() === currentRoom) {
+              connectFirebaseRealtime();
+            }
           }, 4000);
         };
       } catch (e) {
@@ -1676,7 +1706,7 @@
           if (!isUserEditingNow() && pendingRemoteSnapshot) {
             const snap = pendingRemoteSnapshot;
             pendingRemoteSnapshot = null;
-            applyRemoteRoomData(snap);
+            applyRemoteRoomData(snap.data, snap.room);
           }
         }, 120);
       }
@@ -1938,47 +1968,37 @@
       }
     }
 
-    function loadFromLocalStorage() {
-      const savedFlights = localStorage.getItem(STORAGE_KEY_FLIGHTS);
-      const savedNotes = localStorage.getItem(STORAGE_KEY_NOTES);
-      const savedTime = localStorage.getItem(STORAGE_KEY_TIME);
-
-      if (savedFlights) {
-        try { allSGNFlights = JSON.parse(savedFlights); } catch (e) { allSGNFlights = []; }
-      }
-      if (savedNotes) {
-        try {
-          flightNotes = normalizeNotesObject(JSON.parse(savedNotes));
-        } catch (e) { flightNotes = {}; }
-      }
-
-      allSGNFlights = normalizeFlightsArray(allSGNFlights);
-
-      if (savedTime) {
-        timeLabel.textContent = savedTime;
-      }
+    function initApp() {
+      const activeRoom = getActiveRoomName();
+      saveShiftToList(activeRoom, '');
+      loadRoomLocalData(activeRoom);
       renderShiftDropdown();
       renderTable();
       connectFirebaseRealtime();
     }
 
     function saveToLocalStorage(syncOptions = { mode: 'full' }) {
-      localStorage.setItem(STORAGE_KEY_FLIGHTS, JSON.stringify(allSGNFlights));
-      localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(flightNotes));
-      localStorage.setItem(STORAGE_KEY_TIME, timeLabel.textContent);
+      const targetRoom = sanitizeRoomCode(syncOptions.room) || getActiveRoomName();
+      const keys = getRoomStorageKeys(targetRoom);
+
+      if (targetRoom === getActiveRoomName()) {
+        localStorage.setItem(keys.flights, JSON.stringify(allSGNFlights));
+        localStorage.setItem(keys.notes, JSON.stringify(flightNotes));
+        localStorage.setItem(keys.time, timeLabel.textContent);
+      }
 
       if (isRemoteUpdating || !getActiveDatabaseURL()) return;
 
       if (syncOptions.mode === 'note' && syncOptions.noteKey) {
         pushPatchToFirebase({
           [`notes/${syncOptions.noteKey}`]: flightNotes[syncOptions.noteKey] || null
-        });
+        }, targetRoom);
       } else if (syncOptions.mode === 'flight' && typeof syncOptions.flightIndex === 'number' && syncOptions.flightIndex >= 0) {
         pushPatchToFirebase({
           [`flights/${syncOptions.flightIndex}`]: allSGNFlights[syncOptions.flightIndex]
-        });
+        }, targetRoom);
       } else {
-        pushFullStateToFirebase();
+        pushFullStateToFirebase(targetRoom);
       }
     }
 
@@ -2009,7 +2029,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      loadFromLocalStorage();
+      initApp();
     });
 
     setInterval(() => {
@@ -2121,6 +2141,7 @@
     }
 
     function onTimeBlur(id, field, val) {
+      const roomAtEdit = getActiveRoomName();
       const flightIndex = allSGNFlights.findIndex(f => f.id === id);
       if (flightIndex === -1) return;
       const flight = allSGNFlights[flightIndex];
@@ -2134,7 +2155,7 @@
 
         flight.isEdited = true;
         ensureDefaultTimes(flight);
-        saveToLocalStorage({ mode: 'flight', flightIndex });
+        saveToLocalStorage({ mode: 'flight', flightIndex, room: roomAtEdit });
         renderTable();
       }
     }
@@ -2144,10 +2165,11 @@
     function closeDeleteModalOutside(e) { if (e.target.id === 'deleteModal') closeDeleteModal(); }
 
     function confirmDeleteAll() {
+      const roomAtDelete = getActiveRoomName();
       allSGNFlights = [];
       flightNotes = {};
       timeLabel.textContent = '--:--';
-      saveToLocalStorage({ mode: 'full' });
+      saveToLocalStorage({ mode: 'full', room: roomAtDelete });
 
       searchInput.value = '';
       isMatchFilterActive = false;
@@ -2181,7 +2203,7 @@
       if (pendingRemoteSnapshot) {
         const snap = pendingRemoteSnapshot;
         pendingRemoteSnapshot = null;
-        applyRemoteRoomData(snap);
+        applyRemoteRoomData(snap.data, snap.room);
       }
     }
 
@@ -2233,6 +2255,7 @@
 
     function saveNote() {
       if (!currentSelectedFlightKey) return;
+      const roomAtSave = getActiveRoomName();
       const savedKey = currentSelectedFlightKey;
       flightNotes[savedKey] = {
         '1': document.getElementById('noteField1').value.trim().toUpperCase(),
@@ -2241,7 +2264,7 @@
         'water': document.getElementById('noteFieldWater').checked,
         'lav': document.getElementById('noteFieldLav').checked
       };
-      saveToLocalStorage({ mode: 'note', noteKey: savedKey });
+      saveToLocalStorage({ mode: 'note', noteKey: savedKey, room: roomAtSave });
       closeNoteModal();
       renderTable();
     }
@@ -2280,6 +2303,7 @@
     });
 
     function processData(text) {
+      const roomAtPaste = getActiveRoomName();
       const lines = text.trim().split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
       if (lines.length === 0) return;
 
@@ -2476,7 +2500,7 @@
       let timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
       timeLabel.textContent = timeStr;
 
-      saveToLocalStorage({ mode: 'full' });
+      saveToLocalStorage({ mode: 'full', room: roomAtPaste });
       renderTable();
     }
 
