@@ -915,10 +915,10 @@
         <div class="modal-section-title">Dịch vụ</div>
         <div class="modal-checkbox-group">
           <label class="modal-checkbox-item">
-            <input type="checkbox" id="noteFieldWater"> Đã Xong
+            <input type="checkbox" id="noteFieldWater"> Bơm Nước
           </label>
           <label class="modal-checkbox-item">
-            <input type="checkbox" id="noteFieldLav"> Chưa Làm
+            <input type="checkbox" id="noteFieldLav"> Xả Cầu
           </label>
         </div>
 
@@ -1468,7 +1468,6 @@
       return clean.replace(/[^A-Z0-9]/g, '');
     }
 
-    // KHẮC PHỤC TRIỆT ĐỂ: Chuẩn hóa mã chuyến bay giữ nguyên tuyệt đối chuỗi số (Phân biệt hoàn toàn VJ83 và VJ803)
     function normalizeFlightNo(flt) {
       if (!flt) return '';
       let clean = flt.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
@@ -2006,8 +2005,8 @@
       const note = flightNotes[getNoteKey(f)];
       if (!note) return '';
       let badges = '';
-      if (note.water) badges += `<div class="badge-stamp badge-done">Đã Xong</div>`;
-      if (note.lav) badges += `<div class="badge-stamp badge-todo">Chưa Làm</div>`;
+      if (note.water) badges += `<div class="badge-stamp badge-done">Bơm Nước</div>`;
+      if (note.lav) badges += `<div class="badge-stamp badge-todo">Xả Cầu</div>`;
       if (note['1'] && note['1'].trim()) badges += `<div class="badge-stamp badge-staff">${escapeHtml(note['1'].trim())}</div>`;
       if (note['2'] && note['2'].trim()) badges += `<div class="badge-stamp badge-staff">${escapeHtml(note['2'].trim())}</div>`;
       return badges ? `<div class="badge-stamp-wrapper">${badges}</div>` : '';
@@ -2025,7 +2024,6 @@
       }
     });
 
-    // BỘ PHÂN TÍCH DỮ LIỆU ĐƯỢC CẢI TIẾN: Bóc tách chính xác ATD/ATA và phân biệt chặt chẽ số hiệu chuyến bay
     function processData(text) {
       const lines = text.trim().split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
       if (lines.length === 0) return;
