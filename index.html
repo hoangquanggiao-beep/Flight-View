@@ -173,6 +173,7 @@
       align-items: center;
       background: #f1f5f9;
       border-bottom: 1px solid var(--border);
+      gap: 6px;
     }
 
     .summary-left-info {
@@ -183,10 +184,56 @@
       color: #334155;
     }
 
+    .sync-status-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #475569;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #94a3b8;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .sync-dot.online {
+      background: #16a34a;
+    }
+
+    .sync-dot.syncing {
+      background: #eab308;
+    }
+
+    .sync-dot.offline {
+      background: #dc2626;
+    }
+
+    .btn-cloud {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      padding: 3px 7px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-cloud:hover {
+      background: #e2e8f0;
+    }
+
     .summary-right {
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-shrink: 0;
     }
 
     .btn-filter {
@@ -572,6 +619,18 @@
       cursor: pointer;
     }
 
+    .btn-save-cloud {
+      flex: 1;
+      padding: 8px;
+      border: 1px solid transparent;
+      background: #16a34a;
+      color: white;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
     @keyframes scaleUp {
       from { transform: scale(0.9); opacity: 0; }
       to { transform: scale(1); opacity: 1; }
@@ -664,6 +723,10 @@
       font-size: 13px;
       outline: none;
       text-transform: uppercase;
+    }
+
+    .modal-field input.normal-case {
+      text-transform: none;
     }
 
     .modal-field input:focus {
@@ -798,6 +861,11 @@
     <div class="summary-bar">
       <div class="summary-left-info">
         <span id="flight-count">Chưa đi: 0/0 | Chưa đến: 0/0</span>
+        <div class="sync-status-row">
+          <span id="syncDot" class="sync-dot"></span>
+          <span id="syncStatusText">Chưa cấu hình Firebase</span>
+          <button type="button" class="btn-cloud" onclick="openCloudModal()" title="Cấu hình Firebase Realtime Database & Phòng đồng bộ">☁️</button>
+        </div>
       </div>
       <div class="summary-right">
         <button id="btnFilterArr" class="btn-filter" onclick="toggleDirectionFilter('ARR')" title="Lọc chuyến Đến">↘️</button>
@@ -933,7 +1001,7 @@
     <div class="modal-confirm-card">
       <div class="modal-confirm-icon">🗑️</div>
       <div class="modal-confirm-title">Xoá toàn bộ dữ liệu?</div>
-      <div class="modal-confirm-desc">Hành động này sẽ xoá sạch các chuyến bay và ghi chú hiện tại.</div>
+      <div class="modal-confirm-desc">Hành động này sẽ xoá sạch các chuyến bay và ghi chú hiện tại trên cả phòng đồng bộ.</div>
       <div class="modal-confirm-btns">
         <button class="btn-cancel-modal" onclick="closeDeleteModal()">Hủy</button>
         <button class="btn-confirm-modal" onclick="confirmDeleteAll()">Xoá ngay</button>
@@ -941,7 +1009,45 @@
     </div>
   </div>
 
+  <!-- Popup Modal Cấu Hình Firebase Đồng Bộ -->
+  <div id="cloudModal" class="modal-overlay" style="display: none;" onclick="closeCloudModalOutside(event)">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span>Đồng bộ Firebase Realtime</span>
+        <button class="modal-close" onclick="closeCloudModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-section-title">Database URL</div>
+        <div class="modal-field">
+          <input type="text" id="cloudDbUrlInput" class="normal-case" placeholder="https://ten-du-an-default-rtdb.firebaseio.com">
+        </div>
+
+        <div class="modal-section-title">Mã phòng / Ca làm việc</div>
+        <div class="modal-field">
+          <input type="text" id="cloudRoomInput" class="normal-case" placeholder="sgn_ca_chung">
+        </div>
+
+        <div style="font-size: 11.5px; color: #64748b; line-height: 1.4;">
+          Mọi người dùng chung <b>Database URL</b> và <b>Mã phòng</b> sẽ tự động đồng bộ chuyến bay, giờ ATD/ATA, ghi chú và Hành lý & Cargo.
+        </div>
+      </div>
+      <div class="modal-confirm-btns">
+        <button type="button" class="btn-cancel-modal" onclick="closeCloudModal()">Đóng</button>
+        <button type="button" class="btn-save-cloud" onclick="saveCloudConfigFromModal()">Lưu & Kết nối</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    // =========================================================================
+    // CẤU HÌNH FIREBASE REALTIME DATABASE CHO ĐỒNG BỘ NHIỀU NGƯỜI
+    // Dán Database URL của bạn vào databaseURL (ví dụ: "https://abc-rtdb.firebaseio.com")
+    // =========================================================================
+    const FIREBASE_CONFIG = {
+      databaseURL: "https://flightview-57997-default-rtdb.asia-southeast1.firebasedatabase.app",
+      room: "sgn_live_board"
+    };
+
     const tableBody = document.getElementById('flight-table-body');
     const countLabel = document.getElementById('flight-count');
     const timeLabel = document.getElementById('update-time');
@@ -952,10 +1058,14 @@
     const realtimeClock = document.getElementById('realtimeClock');
     const noteFieldCargo = document.getElementById('noteFieldCargo');
     const cargoBackdrop = document.getElementById('cargoBackdrop');
+    const syncDot = document.getElementById('syncDot');
+    const syncStatusText = document.getElementById('syncStatusText');
 
     const STORAGE_KEY_FLIGHTS = 'sgn_flights_json';
     const STORAGE_KEY_NOTES = 'sgn_flight_notes';
     const STORAGE_KEY_TIME = 'sgn_update_time';
+    const STORAGE_KEY_CLOUD_URL = 'sgn_firebase_db_url';
+    const STORAGE_KEY_CLOUD_ROOM = 'sgn_firebase_room';
 
     const DOMESTIC_AIRPORTS = new Set([
       "SGN", "HAN", "DAD", "CXR", "PQC", "DLI", "HPH", "VDO", "VII", "HUI", 
@@ -999,7 +1109,7 @@
       "TPE": { name: "Taoyuan", city: "Đài Bắc", country: "Đài Loan", distance: "2,250 km", time: "03:30" },
       "KHH": { name: "Kaohsiung", city: "Cao Hùng", country: "Đài Loan", distance: "2,100 km", time: "03:15" },
       "RMQ": { name: "Đài Trung", city: "Đài Trung", country: "Đài Loan", distance: "2,110 km", time: "03:20" },
-      "HKG": { name: "Hồng Kông", city: "Hồng Kông", country: "Hồng Kông", distance: "1,500 km", time: "02:30" },
+      "HKG": { name: "Hồng Kông", city: "Hồng Kông", distance: "1,500 km", time: "02:30" },
       "CAN": { name: "Baiyun", city: "Quảng Châu", country: "Trung Quốc", distance: "1,700 km", time: "02:45" },
       "PVG": { name: "Pudong", city: "Thượng Hải", country: "Trung Quốc", distance: "3,000 km", time: "04:30" },
       "PEK": { name: "Capital", city: "Bắc Kinh", country: "Trung Quốc", distance: "3,850 km", time: "05:40" },
@@ -1028,6 +1138,295 @@
     let isMatchFilterActive = false;
     let directionFilter = '';
     let currentSelectedFlightKey = '';
+
+    // Trạng thái đồng bộ Firebase
+    let firebaseEventSource = null;
+    let firebaseReconnectTimer = null;
+    let pendingRemoteSnapshot = null;
+    let isRemoteUpdating = false;
+    let lastLocalWriteTime = 0;
+
+    function getActiveDatabaseURL() {
+      const savedUrl = localStorage.getItem(STORAGE_KEY_CLOUD_URL);
+      const rawUrl = (savedUrl !== null ? savedUrl : FIREBASE_CONFIG.databaseURL || '').trim();
+      return rawUrl.replace(/\/+$/, '');
+    }
+
+    function getActiveRoomName() {
+      const savedRoom = localStorage.getItem(STORAGE_KEY_CLOUD_ROOM);
+      const rawRoom = (savedRoom !== null ? savedRoom : FIREBASE_CONFIG.room || 'sgn_live_board').trim();
+      const safeRoom = rawRoom.replace(/[^a-zA-Z0-9_-]/g, '_');
+      return safeRoom || 'sgn_live_board';
+    }
+
+    function getRoomEndpoint(subPath = '') {
+      const baseUrl = getActiveDatabaseURL();
+      if (!baseUrl) return '';
+      const room = getActiveRoomName();
+      const cleanSub = subPath ? '/' + subPath.replace(/^\/+|\/+$/g, '') : '';
+      return `${baseUrl}/${room}${cleanSub}.json`;
+    }
+
+    function setSyncStatus(state, text) {
+      if (syncDot) {
+        syncDot.className = 'sync-dot';
+        if (state) syncDot.classList.add(state);
+      }
+      if (syncStatusText) {
+        syncStatusText.textContent = text;
+      }
+    }
+
+    function openCloudModal() {
+      document.getElementById('cloudDbUrlInput').value = getActiveDatabaseURL();
+      document.getElementById('cloudRoomInput').value = getActiveRoomName();
+      document.getElementById('cloudModal').style.display = 'flex';
+    }
+
+    function closeCloudModal() {
+      document.getElementById('cloudModal').style.display = 'none';
+    }
+
+    function closeCloudModalOutside(e) {
+      if (e.target.id === 'cloudModal') closeCloudModal();
+    }
+
+    async function saveCloudConfigFromModal() {
+      const newUrl = document.getElementById('cloudDbUrlInput').value.trim().replace(/\/+$/, '');
+      const newRoom = document.getElementById('cloudRoomInput').value.trim().replace(/[^a-zA-Z0-9_-]/g, '_') || 'sgn_live_board';
+
+      if (newUrl) {
+        localStorage.setItem(STORAGE_KEY_CLOUD_URL, newUrl);
+      } else {
+        localStorage.removeItem(STORAGE_KEY_CLOUD_URL);
+      }
+      localStorage.setItem(STORAGE_KEY_CLOUD_ROOM, newRoom);
+
+      closeCloudModal();
+      connectFirebaseRealtime();
+
+      if (getActiveDatabaseURL() && allSGNFlights.length > 0) {
+        await pushFullStateToFirebase();
+      }
+    }
+
+    function isUserEditingNow() {
+      const activeEl = document.activeElement;
+      if (activeEl && activeEl.classList && activeEl.classList.contains('time-input')) {
+        return true;
+      }
+      const noteModal = document.getElementById('noteModal');
+      if (noteModal && noteModal.style.display === 'flex') {
+        return true;
+      }
+      const cloudModal = document.getElementById('cloudModal');
+      if (cloudModal && cloudModal.style.display === 'flex') {
+        return true;
+      }
+      return false;
+    }
+
+    function normalizeNotesObject(rawNotes) {
+      const normalized = {};
+      if (!rawNotes || typeof rawNotes !== 'object') return normalized;
+      Object.keys(rawNotes).forEach(k => {
+        let note = rawNotes[k];
+        if (note && typeof note === 'object') {
+          let cargoVal = note.cargo || '';
+          if (!cargoVal && (note.b || note.c)) {
+            let cargoParts = [];
+            if (note.b) cargoParts.push(`B:${note.b}`);
+            if (note.c) cargoParts.push(`C:${note.c}`);
+            cargoVal = cargoParts.join('\n');
+          }
+          normalized[k] = {
+            '1': note['1'] || '',
+            '2': note['2'] || '',
+            'cargo': cargoVal,
+            'water': !!note.water,
+            'lav': !!note.lav
+          };
+        }
+      });
+      return normalized;
+    }
+
+    function normalizeFlightsArray(rawFlights) {
+      let arr = [];
+      if (Array.isArray(rawFlights)) {
+        arr = rawFlights.filter(Boolean);
+      } else if (rawFlights && typeof rawFlights === 'object') {
+        arr = Object.values(rawFlights).filter(Boolean);
+      }
+
+      return arr.map(f => {
+        const copy = { ...f };
+        if (!copy.id) copy.id = Date.now() + '_' + Math.random().toString(36).substr(2, 5);
+        if (!copy.etd) copy.etd = '--';
+        if (!copy.eta) copy.eta = '--';
+        if (!copy.atd) copy.atd = '--';
+        if (!copy.ata) copy.ata = '--';
+        if (!copy.tat) copy.tat = '--';
+        if (copy.isAtdEdited === undefined) copy.isAtdEdited = false;
+        if (copy.isAtaEdited === undefined) copy.isAtaEdited = false;
+        ensureDefaultTimes(copy);
+        return copy;
+      });
+    }
+
+    function applyRemoteRoomData(data) {
+      if (isUserEditingNow()) {
+        pendingRemoteSnapshot = data || { flights: [], notes: {}, updateTime: '--:--' };
+        return;
+      }
+
+      isRemoteUpdating = true;
+      try {
+        if (!data || typeof data !== 'object') {
+          allSGNFlights = [];
+          flightNotes = {};
+          timeLabel.textContent = '--:--';
+        } else {
+          allSGNFlights = normalizeFlightsArray(data.flights);
+          flightNotes = normalizeNotesObject(data.notes);
+          timeLabel.textContent = data.updateTime || '--:--';
+        }
+
+        localStorage.setItem(STORAGE_KEY_FLIGHTS, JSON.stringify(allSGNFlights));
+        localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(flightNotes));
+        localStorage.setItem(STORAGE_KEY_TIME, timeLabel.textContent);
+
+        renderTable();
+        setSyncStatus('online', `Live · ${getActiveRoomName()}`);
+      } finally {
+        isRemoteUpdating = false;
+      }
+    }
+
+    async function fetchRoomOnceFromFirebase() {
+      const url = getRoomEndpoint();
+      if (!url) return;
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      applyRemoteRoomData(data);
+    }
+
+    async function pushFullStateToFirebase() {
+      const url = getRoomEndpoint();
+      if (!url) return;
+      lastLocalWriteTime = Date.now();
+      setSyncStatus('syncing', 'Đang đồng bộ...');
+      try {
+        const payload = {
+          flights: allSGNFlights,
+          notes: flightNotes,
+          updateTime: timeLabel.textContent || '--:--',
+          updatedAt: Date.now()
+        };
+        const res = await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setSyncStatus('online', `Live · ${getActiveRoomName()}`);
+      } catch (err) {
+        setSyncStatus('offline', 'Lỗi đồng bộ');
+      }
+    }
+
+    async function pushPatchToFirebase(partialPayload) {
+      const url = getRoomEndpoint();
+      if (!url) return;
+      lastLocalWriteTime = Date.now();
+      setSyncStatus('syncing', 'Đang lưu...');
+      try {
+        const res = await fetch(url, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...partialPayload, updatedAt: Date.now() })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        setSyncStatus('online', `Live · ${getActiveRoomName()}`);
+      } catch (err) {
+        setSyncStatus('offline', 'Lỗi lưu cloud');
+      }
+    }
+
+    function connectFirebaseRealtime() {
+      if (firebaseEventSource) {
+        firebaseEventSource.close();
+        firebaseEventSource = null;
+      }
+      if (firebaseReconnectTimer) {
+        clearTimeout(firebaseReconnectTimer);
+        firebaseReconnectTimer = null;
+      }
+
+      const sseUrl = getRoomEndpoint();
+      if (!sseUrl) {
+        setSyncStatus('', 'Chưa cấu hình Firebase');
+        return;
+      }
+
+      setSyncStatus('syncing', 'Đang kết nối...');
+
+      fetchRoomOnceFromFirebase().catch(() => {
+        setSyncStatus('offline', 'Lỗi kết nối');
+      });
+
+      try {
+        const es = new EventSource(sseUrl);
+        firebaseEventSource = es;
+
+        es.addEventListener('put', async (event) => {
+          try {
+            const parsed = JSON.parse(event.data);
+            if (parsed.path === '/') {
+              applyRemoteRoomData(parsed.data);
+            } else {
+              await fetchRoomOnceFromFirebase();
+            }
+          } catch (e) {}
+        });
+
+        es.addEventListener('patch', async () => {
+          try {
+            await fetchRoomOnceFromFirebase();
+          } catch (e) {}
+        });
+
+        es.onopen = () => {
+          setSyncStatus('online', `Live · ${getActiveRoomName()}`);
+        };
+
+        es.onerror = () => {
+          setSyncStatus('offline', 'Mất kết nối, đang thử lại...');
+          if (firebaseEventSource) {
+            firebaseEventSource.close();
+            firebaseEventSource = null;
+          }
+          firebaseReconnectTimer = setTimeout(() => {
+            connectFirebaseRealtime();
+          }, 4000);
+        };
+      } catch (e) {
+        setSyncStatus('offline', 'Không mở được stream');
+      }
+    }
+
+    document.addEventListener('focusout', (e) => {
+      if (e.target && e.target.classList && e.target.classList.contains('time-input') && pendingRemoteSnapshot) {
+        setTimeout(() => {
+          if (!isUserEditingNow() && pendingRemoteSnapshot) {
+            const snap = pendingRemoteSnapshot;
+            pendingRemoteSnapshot = null;
+            applyRemoteRoomData(snap);
+          }
+        }, 120);
+      }
+    });
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -1076,7 +1475,7 @@
       let match = clean.match(/^([A-Z0-9]{2,3})(\d+)$/);
       if (match) {
         let code = match[1];
-        let numStr = match[2]; // Giữ nguyên hoàn toàn chuỗi số (ví dụ: "83" và "803" khác nhau)
+        let numStr = match[2];
         return `${code}${numStr}`;
       }
       return clean;
@@ -1295,42 +1694,38 @@
         try { allSGNFlights = JSON.parse(savedFlights); } catch (e) { allSGNFlights = []; }
       }
       if (savedNotes) {
-        try { 
-          flightNotes = JSON.parse(savedNotes); 
-          Object.keys(flightNotes).forEach(k => {
-            let note = flightNotes[k];
-            if (note && typeof note === 'object' && !note.cargo) {
-              let cargoParts = [];
-              if (note.b) cargoParts.push(`B:${note.b}`);
-              if (note.c) cargoParts.push(`C:${note.c}`);
-              note.cargo = cargoParts.join('\n');
-            }
-          });
+        try {
+          flightNotes = normalizeNotesObject(JSON.parse(savedNotes));
         } catch (e) { flightNotes = {}; }
       }
 
-      allSGNFlights.forEach(f => {
-        if (!f.id) f.id = Date.now() + '_' + Math.random().toString(36).substr(2, 5);
-        if (!f.etd) f.etd = '--';
-        if (!f.eta) f.eta = '--';
-        if (!f.atd) f.atd = '--';
-        if (!f.ata) f.ata = '--';
-        if (!f.tat) f.tat = '--';
-        if (f.isAtdEdited === undefined) f.isAtdEdited = false;
-        if (f.isAtaEdited === undefined) f.isAtaEdited = false;
-        ensureDefaultTimes(f);
-      });
+      allSGNFlights = normalizeFlightsArray(allSGNFlights);
 
       if (savedTime) {
         timeLabel.textContent = savedTime;
       }
       renderTable();
+      connectFirebaseRealtime();
     }
 
-    function saveToLocalStorage() {
+    function saveToLocalStorage(syncOptions = { mode: 'full' }) {
       localStorage.setItem(STORAGE_KEY_FLIGHTS, JSON.stringify(allSGNFlights));
       localStorage.setItem(STORAGE_KEY_NOTES, JSON.stringify(flightNotes));
       localStorage.setItem(STORAGE_KEY_TIME, timeLabel.textContent);
+
+      if (isRemoteUpdating || !getActiveDatabaseURL()) return;
+
+      if (syncOptions.mode === 'note' && syncOptions.noteKey) {
+        pushPatchToFirebase({
+          [`notes/${syncOptions.noteKey}`]: flightNotes[syncOptions.noteKey] || null
+        });
+      } else if (syncOptions.mode === 'flight' && typeof syncOptions.flightIndex === 'number' && syncOptions.flightIndex >= 0) {
+        pushPatchToFirebase({
+          [`flights/${syncOptions.flightIndex}`]: allSGNFlights[syncOptions.flightIndex]
+        });
+      } else {
+        pushFullStateToFirebase();
+      }
     }
 
     function updateRealtimeClock() {
@@ -1364,7 +1759,7 @@
     });
 
     setInterval(() => {
-      if (allSGNFlights.length > 0) renderTable();
+      if (allSGNFlights.length > 0 && !isUserEditingNow()) renderTable();
     }, 15000);
 
     function formatAndValidateTime(timeStr) {
@@ -1472,8 +1867,9 @@
     }
 
     function onTimeBlur(id, field, val) {
-      const flight = allSGNFlights.find(f => f.id === id);
-      if (!flight) return;
+      const flightIndex = allSGNFlights.findIndex(f => f.id === id);
+      if (flightIndex === -1) return;
+      const flight = allSGNFlights[flightIndex];
 
       const formatted = formatAndValidateTime(val);
       if (flight[field] !== formatted) {
@@ -1484,7 +1880,7 @@
 
         flight.isEdited = true;
         ensureDefaultTimes(flight);
-        saveToLocalStorage();
+        saveToLocalStorage({ mode: 'flight', flightIndex });
         renderTable();
       }
     }
@@ -1496,9 +1892,9 @@
     function confirmDeleteAll() {
       allSGNFlights = [];
       flightNotes = {};
-      saveToLocalStorage();
-
       timeLabel.textContent = '--:--';
+      saveToLocalStorage({ mode: 'full' });
+
       searchInput.value = '';
       isMatchFilterActive = false;
       directionFilter = '';
@@ -1526,7 +1922,15 @@
       syncScroll();
     }
 
-    function closeNoteModal() { document.getElementById('noteModal').style.display = 'none'; }
+    function closeNoteModal() {
+      document.getElementById('noteModal').style.display = 'none';
+      if (pendingRemoteSnapshot) {
+        const snap = pendingRemoteSnapshot;
+        pendingRemoteSnapshot = null;
+        applyRemoteRoomData(snap);
+      }
+    }
+
     function closeNoteModalOutside(e) { if (e.target.id === 'noteModal') closeNoteModal(); }
 
     function openAirportModal(code, arrivingFlightNo = '') {
@@ -1575,14 +1979,15 @@
 
     function saveNote() {
       if (!currentSelectedFlightKey) return;
-      flightNotes[currentSelectedFlightKey] = {
+      const savedKey = currentSelectedFlightKey;
+      flightNotes[savedKey] = {
         '1': document.getElementById('noteField1').value.trim().toUpperCase(),
         '2': document.getElementById('noteField2').value.trim().toUpperCase(),
         'cargo': document.getElementById('noteFieldCargo').value.trim().toUpperCase(),
         'water': document.getElementById('noteFieldWater').checked,
         'lav': document.getElementById('noteFieldLav').checked
       };
-      saveToLocalStorage();
+      saveToLocalStorage({ mode: 'note', noteKey: savedKey });
       closeNoteModal();
       renderTable();
     }
@@ -1818,7 +2223,7 @@
       let timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
       timeLabel.textContent = timeStr;
 
-      saveToLocalStorage();
+      saveToLocalStorage({ mode: 'full' });
       renderTable();
     }
 
