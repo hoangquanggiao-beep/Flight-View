@@ -536,6 +536,44 @@
       box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
     }
 
+    .inline-edit-input {
+      width: 100%;
+      text-align: center;
+      font-weight: 700;
+      font-size: 13px;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+      background: transparent;
+      border-radius: 4px;
+      padding: 3px 4px;
+      color: inherit;
+      outline: none;
+      transition: all 0.15s ease;
+    }
+
+    .inline-edit-input.reg-input {
+      min-width: 72px;
+      max-width: 96px;
+    }
+
+    .inline-edit-input.bay-input {
+      min-width: 48px;
+      max-width: 68px;
+      font-size: 14px;
+    }
+
+    .inline-edit-input:hover {
+      border-color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    .inline-edit-input:focus {
+      border-color: var(--red-sgn);
+      background: #ffffff !important;
+      color: #000000 !important;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.25);
+    }
+
     .sgn-dep {
       color: var(--red-sgn) !important;
       font-weight: 700 !important;
@@ -889,14 +927,13 @@
 
     <div class="summary-bar">
       <div class="summary-left-info">
-        <span id="flight-count">Chưa đi: 0/0 | Chưa đến: 0/0</span>
         <div class="sync-status-row">
           <span id="syncDot" class="sync-dot"></span>
           <span id="syncStatusText">Live</span>
           <select id="shiftSelect" class="shift-select" onchange="onShiftSelectChange(this.value)" title="Chọn ca / phòng đồng bộ"></select>
           <button type="button" class="btn-cloud" onclick="openAddShiftModal()" title="Thêm ca làm việc mới">+ Ca</button>
           <button type="button" class="btn-cloud" onclick="renameCurrentShift()" title="Sửa tên hiển thị ca đang chọn">Sửa</button>
-          <button type="button" id="btnDeleteCustomShift" class="btn-cloud btn-cloud-danger" onclick="deleteCustomShift()" title="Xoá ca tuỳ chỉnh khỏi danh sách">Xóa</button>
+          <button type="button" id="btnDeleteCustomShift" class="btn-cloud btn-cloud-danger" onclick="deleteCustomShift()" title="Xoá ca tuỳ chỉnh khỏi danh sách">❌</button>
         </div>
       </div>
       <div class="summary-right">
@@ -1115,7 +1152,6 @@
     const DEFAULT_ROOM_SET = new Set(DEFAULT_SHIFTS.map(s => s.room));
 
     const tableBody = document.getElementById('flight-table-body');
-    const countLabel = document.getElementById('flight-count');
     const timeLabel = document.getElementById('update-time');
     const searchInput = document.getElementById('searchInput');
     const btnFilter = document.getElementById('btnFilter');
@@ -1368,7 +1404,6 @@
       }
       renderShiftDropdown();
 
-      // Nạp sạch dữ liệu riêng của phòng mới
       loadRoomLocalData(cleanRoom);
       searchInput.value = '';
       renderTable();
@@ -1467,7 +1502,7 @@
 
     function isUserEditingNow() {
       const activeEl = document.activeElement;
-      if (activeEl && activeEl.classList && activeEl.classList.contains('time-input')) {
+      if (activeEl && activeEl.classList && (activeEl.classList.contains('time-input') || activeEl.classList.contains('inline-edit-input'))) {
         return true;
       }
       const noteModal = document.getElementById('noteModal');
@@ -1700,7 +1735,7 @@
     }
 
     document.addEventListener('focusout', (e) => {
-      if (e.target && e.target.classList && e.target.classList.contains('time-input') && pendingRemoteSnapshot) {
+      if (e.target && e.target.classList && (e.target.classList.contains('time-input') || e.target.classList.contains('inline-edit-input')) && pendingRemoteSnapshot) {
         setTimeout(() => {
           if (!isUserEditingNow() && pendingRemoteSnapshot) {
             const snap = pendingRemoteSnapshot;
@@ -1713,7 +1748,7 @@
 
     function escapeHtml(str) {
       if (!str) return '';
-      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
     function isInternationalAirport(code) {
@@ -2159,6 +2194,91 @@
       }
     }
 
+    function migrateNoteKeyIfNeeded(flight, oldReg, newReg) {
+      const oldKey = `${normalizeFlightNo(flight.flt)}_${String(oldReg || '').trim().toUpperCase()}`;
+      const newKey = `${normalizeFlightNo(flight.flt)}_${String(newReg || '').trim().toUpperCase()}`;
+      if (oldKey !== newKey && flightNotes[oldKey] && !flightNotes[newKey]) {
+        flightNotes[newKey] = flightNotes[oldKey];
+        delete flightNotes[oldKey];
+      }
+    }
+
+    function onRegBlur(id, val) {
+      const roomAtEdit = getActiveRoomName();
+      const flightIndex = allSGNFlights.findIndex(f => f.id === id);
+      if (flightIndex === -1) return;
+      const flight = allSGNFlights[flightIndex];
+
+      const cleaned = (val || '').trim().toUpperCase() || '--';
+      const oldReg = flight.reg;
+      if (oldReg !== cleaned) {
+        flight.reg = cleaned;
+        flight.isEdited = true;
+        migrateNoteKeyIfNeeded(flight, oldReg, cleaned);
+        saveToLocalStorage({ mode: 'full', room: roomAtEdit });
+        renderTable();
+      }
+    }
+
+    function onGroupRegBlur(ids, val) {
+      const roomAtEdit = getActiveRoomName();
+      const cleaned = (val || '').trim().toUpperCase() || '--';
+      let changed = false;
+
+      ids.forEach(id => {
+        const flight = allSGNFlights.find(f => f.id === id);
+        if (!flight) return;
+        const oldReg = flight.reg;
+        if (oldReg !== cleaned) {
+          flight.reg = cleaned;
+          flight.isEdited = true;
+          migrateNoteKeyIfNeeded(flight, oldReg, cleaned);
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        saveToLocalStorage({ mode: 'full', room: roomAtEdit });
+        renderTable();
+      }
+    }
+
+    function onBayBlur(id, val) {
+      const roomAtEdit = getActiveRoomName();
+      const flightIndex = allSGNFlights.findIndex(f => f.id === id);
+      if (flightIndex === -1) return;
+      const flight = allSGNFlights[flightIndex];
+
+      const cleaned = (val || '').trim().toUpperCase() || '--';
+      if (flight.bay !== cleaned) {
+        flight.bay = cleaned;
+        flight.isEdited = true;
+        saveToLocalStorage({ mode: 'flight', flightIndex, room: roomAtEdit });
+        renderTable();
+      }
+    }
+
+    function onGroupBayBlur(ids, val) {
+      const roomAtEdit = getActiveRoomName();
+      const cleaned = (val || '').trim().toUpperCase() || '--';
+      let changed = false;
+
+      ids.forEach(id => {
+        const flight = allSGNFlights.find(f => f.id === id);
+        if (!flight) return;
+        if (flight.bay !== cleaned) {
+          flight.bay = cleaned;
+          flight.isEdited = true;
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        saveToLocalStorage({ mode: 'full', room: roomAtEdit });
+        renderTable();
+      }
+    }
+
     function openDeleteModal() { document.getElementById('deleteModal').style.display = 'flex'; }
     function closeDeleteModal() { document.getElementById('deleteModal').style.display = 'none'; }
     function closeDeleteModalOutside(e) { if (e.target.id === 'deleteModal') closeDeleteModal(); }
@@ -2550,68 +2670,6 @@
       return (effMins - currentMins + 1440) % 1440;
     }
 
-    function isUpcomingFlight(f) {
-      const isDepSGN = f.dep && f.dep.toUpperCase().includes('SGN');
-      const isArrSGN = f.arr && f.arr.toUpperCase().includes('SGN');
-
-      const currentMins = new Date().getHours() * 60 + new Date().getMinutes();
-
-      let isDepUpcoming = false;
-      let isArrUpcoming = false;
-
-      if (isDepSGN) {
-        const depTimeStr = isValidTimeVal(f.atd) ? f.atd : (isValidTimeVal(f.etd) ? f.etd : f.std);
-        const depMins = timeToMinutes(depTimeStr);
-        if (depMins !== -1) {
-          let diff = (depMins - currentMins + 1440) % 1440;
-          isDepUpcoming = diff >= 0 && diff < 720;
-        } else {
-          isDepUpcoming = true;
-        }
-      }
-
-      if (isArrSGN) {
-        const arrTimeStr = isValidTimeVal(f.ata) ? f.ata : (isValidTimeVal(f.eta) ? f.eta : f.sta);
-        const arrMins = timeToMinutes(arrTimeStr);
-        if (arrMins !== -1) {
-          let diff = (arrMins - currentMins + 1440) % 1440;
-          isArrUpcoming = diff >= 0 && diff < 720;
-        } else {
-          isArrUpcoming = true;
-        }
-      }
-
-      return { isDepUpcoming, isArrUpcoming };
-    }
-
-    function updateSummaryCounts(flightsList) {
-      let depCount = 0;
-      let depAlertCount = 0;
-      let arrCount = 0;
-      let arrAlertCount = 0;
-
-      flightsList.forEach(f => {
-        const info = getFlightProcessedInfo(f);
-        const { isDepUpcoming, isArrUpcoming } = isUpcomingFlight(f);
-
-        if (isDepUpcoming) {
-          depCount++;
-          if (isWithinAlertWindow(f, { isDepSGN: true, isArrSGN: false })) {
-            depAlertCount++;
-          }
-        }
-
-        if (isArrUpcoming) {
-          arrCount++;
-          if (isWithinAlertWindow(f, { isDepSGN: false, isArrSGN: true })) {
-            arrAlertCount++;
-          }
-        }
-      });
-
-      countLabel.textContent = `Chưa đi: ${depAlertCount}/${depCount} | Chưa đến: ${arrAlertCount}/${arrCount}`;
-    }
-
     function isWithinAlertWindow(f, info) {
       const currentMins = new Date().getHours() * 60 + new Date().getMinutes();
       
@@ -2677,7 +2735,7 @@
 
       return `
         <div class="${cls}" style="padding: 2px 0;">
-          <input type="text" class="time-input ${cls}" value="${displayVal}" maxLength="15"
+          <input type="text" class="time-input ${cls}" value="${escapeHtml(displayVal)}" maxLength="15"
             onblur="onTimeBlur('${f.id}', '${field}', this.value)"
             onkeydown="if(event.key==='Enter') this.blur()"/>
         </div>
@@ -2755,9 +2813,7 @@
           return getRelativeTimeMins(a.flights[0].f) - getRelativeTimeMins(b.flights[0].f);
         });
 
-        let groupedTotalCount = 0;
-        combinedItems.forEach(g => { groupedTotalCount += g.flights.length; });
-        return { items: combinedItems, isGroupedMode: true, totalFlightsCount: groupedTotalCount, rawFilteredFlights: flights };
+        return { items: combinedItems, isGroupedMode: true };
       }
 
       let mappedSingles = singleItems.map(f => ({
@@ -2788,19 +2844,11 @@
         return timeA - timeB;
       });
 
-      let totalFlightCount = 0;
-      allDisplayList.forEach(item => {
-        if (item.isGroup) totalFlightCount += item.flights.length;
-        else totalFlightCount += 1;
-      });
-
-      return { items: allDisplayList, isGroupedMode: false, totalFlightsCount: totalFlightCount, rawFilteredFlights: flights };
+      return { items: allDisplayList, isGroupedMode: false };
     }
 
     function renderTable() {
-      const { items, totalFlightsCount, rawFilteredFlights } = getFilteredList();
-
-      updateSummaryCounts(rawFilteredFlights || []);
+      const { items } = getFilteredList();
 
       if (items.length === 0) {
         tableBody.innerHTML = `
@@ -2819,15 +2867,17 @@
       items.forEach(item => {
         if (item.isGroup) {
           const flights = item.flights;
+          const groupIds = flights.map(sub => sub.f.id);
+          const groupIdsJson = escapeHtml(JSON.stringify(groupIds));
           const hasAnyNote = flights.some(sub => hasNote(sub.f));
           const noteClass = hasAnyNote ? 'has-note' : '';
           const commonReg = formatReg(flights[0].f.reg);
           const commonBay = flights[0].displayBay;
 
           const nearestArrGroup = (directionFilter === 'DEP' && flights.length > 0) ? getNearestPriorArrival(flights[0].f) : null;
-          const regOnClickGroup = (directionFilter === 'DEP' && nearestArrGroup) 
-            ? `onclick="openAirportModal('${nearestArrGroup.dep}', '${nearestArrGroup.flt}')" style="cursor: pointer; font-weight:700; font-size:13px; color:var(--primary); vertical-align: middle;" title="Xem thông tin sân bay ${nearestArrGroup.dep} và chuyến đến ${nearestArrGroup.flt}"`
-            : `style="font-weight:700; font-size:13px; color:#0f172a; vertical-align: middle;"`;
+          const regExtraAttrs = (directionFilter === 'DEP' && nearestArrGroup)
+            ? `ondblclick="openAirportModal('${nearestArrGroup.dep}', '${nearestArrGroup.flt}')" title="Sửa A/C REGN hoặc nháy đúp xem sân bay ${nearestArrGroup.dep}"`
+            : `title="Sửa A/C REGN"`;
 
           const fltHtml = flights.map(sub => {
             let fltClass = sub.isDepSGN ? 'sgn-dep' : (sub.isArrSGN ? 'sgn-arr' : '');
@@ -2860,15 +2910,21 @@
           html += `
             <tr class="${noteClass}">
               <td class="col-flt">${fltHtml}</td>
-              <td ${regOnClickGroup}>
-                <span>${commonReg}</span>
+              <td style="vertical-align: middle;">
+                <input type="text" class="inline-edit-input reg-input" value="${escapeHtml(commonReg)}" maxLength="20" ${regExtraAttrs}
+                  onblur="onGroupRegBlur(${groupIdsJson}, this.value)"
+                  onkeydown="if(event.key==='Enter') this.blur()"/>
               </td>
               <td>${depHtml}</td>
               <td>${arrHtml}</td>
               <td>${atdHtml}</td>
               <td>${ataHtml}</td>
               <td>${tatHtml}</td>
-              <td style="font-weight:700; font-size:14px; color:#0f172a; vertical-align: middle;">${commonBay}</td>
+              <td style="vertical-align: middle;">
+                <input type="text" class="inline-edit-input bay-input" value="${escapeHtml(commonBay)}" maxLength="15" title="Sửa BAY"
+                  onblur="onGroupBayBlur(${groupIdsJson}, this.value)"
+                  onkeydown="if(event.key==='Enter') this.blur()"/>
+              </td>
             </tr>
           `;
         } else {
@@ -2894,9 +2950,9 @@
           }
 
           const nearestArrSingle = directionFilter === 'DEP' ? getNearestPriorArrival(f) : null;
-          const regOnClickSingle = (directionFilter === 'DEP' && nearestArrSingle)
-            ? `onclick="openAirportModal('${nearestArrSingle.dep}', '${nearestArrSingle.flt}')" style="cursor: pointer; font-weight:700; font-size:13px; color:var(--primary); vertical-align: middle;" title="Xem thông tin sân bay ${nearestArrSingle.dep} và chuyến đến ${nearestArrSingle.flt}"`
-            : `style="font-weight:700; font-size:13px; color:#0f172a; vertical-align: middle;"`;
+          const regExtraAttrs = (directionFilter === 'DEP' && nearestArrSingle)
+            ? `ondblclick="openAirportModal('${nearestArrSingle.dep}', '${nearestArrSingle.flt}')" title="Sửa A/C REGN hoặc nháy đúp xem sân bay ${nearestArrSingle.dep}"`
+            : `title="Sửa A/C REGN"`;
 
           html += `
             <tr class="${noteClass}">
@@ -2904,15 +2960,21 @@
                 <div class="${intFrameClass}">${f.flt}</div>
                 ${getBadgesHtml(f)}
               </td>
-              <td ${regOnClickSingle}>
-                <span>${formatReg(f.reg)}</span>
+              <td style="vertical-align: middle;">
+                <input type="text" class="inline-edit-input reg-input" value="${escapeHtml(formatReg(f.reg))}" maxLength="20" ${regExtraAttrs}
+                  onblur="onRegBlur('${f.id}', this.value)"
+                  onkeydown="if(event.key==='Enter') this.blur()"/>
               </td>
               <td>${getAirportHtml(f.dep, depClass)}</td>
               <td>${getAirportHtml(f.arr, arrClass)}</td>
               <td>${getTimeCellHtml(f, item, 'atd', f.atd, alert)}</td>
               <td>${ataCellContent}</td>
               <td>${f.tat || '--'}</td>
-              <td class="${fltClass}">${item.displayBay}</td>
+              <td class="${fltClass}" style="vertical-align: middle;">
+                <input type="text" class="inline-edit-input bay-input ${fltClass}" value="${escapeHtml(item.displayBay)}" maxLength="15" title="Sửa BAY"
+                  onblur="onBayBlur('${f.id}', this.value)"
+                  onkeydown="if(event.key==='Enter') this.blur()"/>
+              </td>
             </tr>
           `;
         }
