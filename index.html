@@ -291,6 +291,12 @@
       border-color: #ffffff;
     }
 
+    #btnToggleTat {
+      color: #334155;
+      background: #ffffff;
+      border-color: #cbd5e1;
+    }
+
     .btn-filter.active {
       background: var(--red-sgn);
       color: white !important;
@@ -316,6 +322,10 @@
       padding: 10px 8px;
       text-align: center;
       vertical-align: middle;
+    }
+
+    .col-tat-hidden {
+      display: none !important;
     }
 
     th {
@@ -940,6 +950,7 @@
         <button id="btnFilterArr" class="btn-filter" onclick="toggleDirectionFilter('ARR')" title="Lọc chuyến Đến">↘️</button>
         <button id="btnFilterDep" class="btn-filter" onclick="toggleDirectionFilter('DEP')" title="Lọc chuyến Đi">↗️</button>
         <button id="btnFilter" class="btn-filter" onclick="toggleMatchFilter()" title="Chỉ hiện các chuyến gom nhóm trùng Tàu & Bãi">↘️↗️</button>
+        <button id="btnToggleTat" class="btn-filter active" onclick="toggleTatColumn()" title="Ẩn / hiện cột TAT">TAT</button>
         <span id="update-time">--:--</span>
       </div>
     </div>
@@ -955,7 +966,7 @@
           <th>ARR</th>
           <th>ATD</th>
           <th>ATA</th>
-          <th>TAT</th>
+          <th class="col-tat-header">TAT</th>
           <th>BAY</th>
         </tr>
       </thead>
@@ -1157,6 +1168,8 @@
     const btnFilter = document.getElementById('btnFilter');
     const btnFilterArr = document.getElementById('btnFilterArr');
     const btnFilterDep = document.getElementById('btnFilterDep');
+    const btnToggleTat = document.getElementById('btnToggleTat');
+    const tatHeaderCell = document.querySelector('.col-tat-header');
     const realtimeClock = document.getElementById('realtimeClock');
     const noteFieldCargo = document.getElementById('noteFieldCargo');
     const cargoBackdrop = document.getElementById('cargoBackdrop');
@@ -1239,6 +1252,7 @@
     let flightNotes = {};
     let isMatchFilterActive = false;
     let directionFilter = '';
+    let showTatColumn = true;
     let currentSelectedFlightKey = '';
 
     let firebaseEventSource = null;
@@ -1268,8 +1282,27 @@
       return {
         flights: `sgn_room_${safeRoom}_flights_json`,
         notes: `sgn_room_${safeRoom}_flight_notes`,
-        time: `sgn_room_${safeRoom}_update_time`
+        time: `sgn_room_${safeRoom}_update_time`,
+        showTat: `sgn_room_${safeRoom}_show_tat`
       };
+    }
+
+    function applyTatVisibility() {
+      if (tatHeaderCell) {
+        tatHeaderCell.classList.toggle('col-tat-hidden', !showTatColumn);
+      }
+      if (btnToggleTat) {
+        btnToggleTat.classList.toggle('active', showTatColumn);
+        btnToggleTat.setAttribute('aria-pressed', String(showTatColumn));
+      }
+    }
+
+    function toggleTatColumn() {
+      showTatColumn = !showTatColumn;
+      const keys = getRoomStorageKeys(getActiveRoomName());
+      localStorage.setItem(keys.showTat, JSON.stringify(showTatColumn));
+      applyTatVisibility();
+      renderTable();
     }
 
     function readCustomShiftsStorage() {
@@ -1376,6 +1409,7 @@
       const savedFlights = localStorage.getItem(keys.flights);
       const savedNotes = localStorage.getItem(keys.notes);
       const savedTime = localStorage.getItem(keys.time);
+      const savedShowTat = localStorage.getItem(keys.showTat);
 
       let parsedFlights = [];
       let parsedNotes = {};
@@ -1386,10 +1420,16 @@
       if (savedNotes) {
         try { parsedNotes = normalizeNotesObject(JSON.parse(savedNotes)); } catch (e) { parsedNotes = {}; }
       }
+      if (savedShowTat !== null) {
+        try { showTatColumn = JSON.parse(savedShowTat) !== false; } catch (e) { showTatColumn = true; }
+      } else {
+        showTatColumn = true;
+      }
 
       allSGNFlights = normalizeFlightsArray(parsedFlights);
       flightNotes = parsedNotes;
       timeLabel.textContent = savedTime || '--:--';
+      applyTatVisibility();
     }
 
     async function switchToRoom(newRoom, customLabel = '') {
@@ -2874,12 +2914,15 @@
     }
 
     function renderTable() {
+      applyTatVisibility();
       const { items } = getFilteredList();
+      const emptyColSpan = showTatColumn ? 8 : 7;
+      const tatClass = showTatColumn ? '' : 'col-tat-hidden';
 
       if (items.length === 0) {
         tableBody.innerHTML = `
           <tr>
-            <td colspan="8">
+            <td colspan="${emptyColSpan}">
               <div class="empty-state">
                 ✈️<br>Chưa có dữ liệu chuyến bay phù hợp.
               </div>
@@ -2945,7 +2988,7 @@
               <td>${arrHtml}</td>
               <td>${atdHtml}</td>
               <td>${ataHtml}</td>
-              <td>${tatHtml}</td>
+              <td class="${tatClass}">${tatHtml}</td>
               <td style="vertical-align: middle;">
                 <input type="text" class="inline-edit-input bay-input" value="${escapeHtml(commonBay)}" maxLength="15" title="Sửa BAY"
                   onblur="onGroupBayBlur(${groupIdsJson}, this.value)"
@@ -2995,7 +3038,7 @@
               <td>${getAirportHtml(f.arr, arrClass)}</td>
               <td>${getTimeCellHtml(f, item, 'atd', f.atd, alert)}</td>
               <td>${ataCellContent}</td>
-              <td>${f.tat || '--'}</td>
+              <td class="${tatClass}">${f.tat || '--'}</td>
               <td class="${fltClass}" style="vertical-align: middle;">
                 <input type="text" class="inline-edit-input bay-input ${fltClass}" value="${escapeHtml(item.displayBay)}" maxLength="15" title="Sửa BAY"
                   onblur="onBayBlur('${f.id}', this.value)"
