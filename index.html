@@ -933,7 +933,7 @@
           <select id="shiftSelect" class="shift-select" onchange="onShiftSelectChange(this.value)" title="Chọn ca / phòng đồng bộ"></select>
           <button type="button" class="btn-cloud" onclick="openAddShiftModal()" title="Thêm ca làm việc mới">+ Ca</button>
           <button type="button" class="btn-cloud" onclick="renameCurrentShift()" title="Sửa tên hiển thị ca đang chọn">Sửa</button>
-          <button type="button" id="btnDeleteCustomShift" class="btn-cloud btn-cloud-danger" onclick="deleteCustomShift()" title="Xoá ca tuỳ chỉnh khỏi danh sách">❌</button>
+          <button type="button" id="btnDeleteCustomShift" class="btn-cloud btn-cloud-danger" onclick="deleteCustomShift()" title="Xoá ca tuỳ chỉnh khỏi danh sách">Xoá</button>
         </div>
       </div>
       <div class="summary-right">
@@ -1545,6 +1545,31 @@
       return normalized;
     }
 
+    function getEditedFieldsMap(flight) {
+      const map = {};
+      if (flight && flight.editedFields && typeof flight.editedFields === 'object') {
+        Object.keys(flight.editedFields).forEach(k => {
+          if (flight.editedFields[k]) map[k] = true;
+        });
+      }
+      if (flight && flight.isAtdEdited) map.atd = true;
+      if (flight && flight.isAtaEdited) map.ata = true;
+      return map;
+    }
+
+    function markFlightFieldEdited(flight, field) {
+      const map = getEditedFieldsMap(flight);
+      map[field] = true;
+      flight.editedFields = map;
+      flight.isEdited = true;
+      if (field === 'atd') flight.isAtdEdited = true;
+      if (field === 'ata') flight.isAtaEdited = true;
+    }
+
+    function isFlightFieldEdited(flight, field) {
+      return !!getEditedFieldsMap(flight)[field];
+    }
+
     function normalizeFlightsArray(rawFlights) {
       let arr = [];
       if (Array.isArray(rawFlights)) {
@@ -1561,8 +1586,10 @@
         if (!copy.atd) copy.atd = '--';
         if (!copy.ata) copy.ata = '--';
         if (!copy.tat) copy.tat = '--';
-        if (copy.isAtdEdited === undefined) copy.isAtdEdited = false;
-        if (copy.isAtaEdited === undefined) copy.isAtaEdited = false;
+        const editedMap = getEditedFieldsMap(copy);
+        copy.editedFields = editedMap;
+        copy.isAtdEdited = !!editedMap.atd;
+        copy.isAtaEdited = !!editedMap.ata;
         ensureDefaultTimes(copy);
         return copy;
       });
@@ -1983,21 +2010,17 @@
 
     function ensureDefaultTimes(f) {
       if (f.dep && f.dep.toUpperCase().includes('SGN')) {
-        if (!f.isAtdEdited || !isValidTimeVal(f.atd)) {
-          if (!isValidTimeVal(f.atd)) {
-            if (isValidTimeVal(f.etd)) f.atd = f.etd;
-            else if (isValidTimeVal(f.std)) f.atd = f.std;
-            else f.atd = '--';
-          }
+        if (!isFlightFieldEdited(f, 'atd') && !isValidTimeVal(f.atd)) {
+          if (isValidTimeVal(f.etd)) f.atd = f.etd;
+          else if (isValidTimeVal(f.std)) f.atd = f.std;
+          else f.atd = '--';
         }
       }
       if (f.arr && f.arr.toUpperCase().includes('SGN')) {
-        if (!f.isAtaEdited || !isValidTimeVal(f.ata)) {
-          if (!isValidTimeVal(f.ata)) {
-            if (isValidTimeVal(f.eta)) f.ata = f.eta;
-            else if (isValidTimeVal(f.sta)) f.ata = f.sta;
-            else f.ata = '--';
-          }
+        if (!isFlightFieldEdited(f, 'ata') && !isValidTimeVal(f.ata)) {
+          if (isValidTimeVal(f.eta)) f.ata = f.eta;
+          else if (isValidTimeVal(f.sta)) f.ata = f.sta;
+          else f.ata = '--';
         }
       }
     }
@@ -2181,13 +2204,9 @@
       const flight = allSGNFlights[flightIndex];
 
       const formatted = formatAndValidateTime(val);
-      if (flight[field] !== formatted) {
+      if (flight[field] !== formatted || !isFlightFieldEdited(flight, field)) {
         flight[field] = formatted;
-        
-        if (field === 'atd') flight.isAtdEdited = true;
-        if (field === 'ata') flight.isAtaEdited = true;
-
-        flight.isEdited = true;
+        markFlightFieldEdited(flight, field);
         ensureDefaultTimes(flight);
         saveToLocalStorage({ mode: 'flight', flightIndex, room: roomAtEdit });
         renderTable();
@@ -2211,9 +2230,9 @@
 
       const cleaned = (val || '').trim().toUpperCase() || '--';
       const oldReg = flight.reg;
-      if (oldReg !== cleaned) {
+      if (oldReg !== cleaned || !isFlightFieldEdited(flight, 'reg')) {
         flight.reg = cleaned;
-        flight.isEdited = true;
+        markFlightFieldEdited(flight, 'reg');
         migrateNoteKeyIfNeeded(flight, oldReg, cleaned);
         saveToLocalStorage({ mode: 'full', room: roomAtEdit });
         renderTable();
@@ -2229,9 +2248,9 @@
         const flight = allSGNFlights.find(f => f.id === id);
         if (!flight) return;
         const oldReg = flight.reg;
-        if (oldReg !== cleaned) {
+        if (oldReg !== cleaned || !isFlightFieldEdited(flight, 'reg')) {
           flight.reg = cleaned;
-          flight.isEdited = true;
+          markFlightFieldEdited(flight, 'reg');
           migrateNoteKeyIfNeeded(flight, oldReg, cleaned);
           changed = true;
         }
@@ -2250,10 +2269,10 @@
       const flight = allSGNFlights[flightIndex];
 
       const cleaned = (val || '').trim().toUpperCase() || '--';
-      if (flight.bay !== cleaned) {
+      if (flight.bay !== cleaned || !isFlightFieldEdited(flight, 'bay')) {
         flight.bay = cleaned;
-        flight.isEdited = true;
-        saveToLocalStorage({ mode: 'flight', flightIndex, room: roomAtEdit });
+        markFlightFieldEdited(flight, 'bay');
+        saveToLocalStorage({ mode: 'full', room: roomAtEdit });
         renderTable();
       }
     }
@@ -2266,9 +2285,9 @@
       ids.forEach(id => {
         const flight = allSGNFlights.find(f => f.id === id);
         if (!flight) return;
-        if (flight.bay !== cleaned) {
+        if (flight.bay !== cleaned || !isFlightFieldEdited(flight, 'bay')) {
           flight.bay = cleaned;
-          flight.isEdited = true;
+          markFlightFieldEdited(flight, 'bay');
           changed = true;
         }
       });
@@ -2577,18 +2596,19 @@
 
         if (existingIndex !== -1) {
           let existing = allSGNFlights[existingIndex];
-          if (isValidTimeVal(newF.reg) && newF.reg !== '--') existing.reg = newF.reg;
+          const editedMap = getEditedFieldsMap(existing);
+          existing.editedFields = editedMap;
+
+          if (!editedMap.reg && isValidTimeVal(newF.reg) && newF.reg !== '--') existing.reg = newF.reg;
           if (isValidTimeVal(newF.dep) && newF.dep !== '--') existing.dep = newF.dep;
           if (isValidTimeVal(newF.arr) && newF.arr !== '--') existing.arr = newF.arr;
-          if (isValidTimeVal(newF.bay) && newF.bay !== '--') existing.bay = newF.bay;
+          if (!editedMap.bay && isValidTimeVal(newF.bay) && newF.bay !== '--') existing.bay = newF.bay;
 
-          if (isValidTimeVal(newF.atd)) {
+          if (!editedMap.atd && isValidTimeVal(newF.atd)) {
             existing.atd = newF.atd;
-            existing.isAtdEdited = true;
           }
-          if (isValidTimeVal(newF.ata)) {
+          if (!editedMap.ata && isValidTimeVal(newF.ata)) {
             existing.ata = newF.ata;
-            existing.isAtaEdited = true;
           }
 
           if (newF.etd) existing.etd = newF.etd;
@@ -2596,14 +2616,17 @@
           if (newF.std) existing.std = newF.std;
           if (newF.sta) existing.sta = newF.sta;
           if (newF.tat) existing.tat = newF.tat;
+          existing.isAtdEdited = !!editedMap.atd;
+          existing.isAtaEdited = !!editedMap.ata;
           ensureDefaultTimes(existing);
         } else {
           allSGNFlights.push({ 
             id: Date.now() + '_' + Math.random().toString(36).substr(2, 5), 
             ...newF, 
             isEdited: false,
-            isAtdEdited: isValidTimeVal(newF.atd),
-            isAtaEdited: isValidTimeVal(newF.ata)
+            editedFields: {},
+            isAtdEdited: false,
+            isAtaEdited: false
           });
         }
       });
@@ -2639,12 +2662,18 @@
     function getFlightProcessedInfo(f) {
       const isDepSGN = f.dep.toUpperCase().includes('SGN');
       const isArrSGN = f.arr.toUpperCase().includes('SGN');
-      let displayBay = f.bay;
+      let displayBay = String(f.bay || '--').trim().toUpperCase();
 
-      if (isDepSGN && displayBay.includes('-')) displayBay = displayBay.split('-')[0].trim();
-      else if (isArrSGN && displayBay.includes('-')) displayBay = displayBay.split('-')[1]?.trim() || displayBay;
+      if (!isFlightFieldEdited(f, 'bay')) {
+        if (isDepSGN && displayBay.includes('-')) displayBay = displayBay.split('-')[0].trim();
+        else if (isArrSGN && displayBay.includes('-')) displayBay = displayBay.split('-')[1]?.trim() || displayBay;
+      }
 
-      return { isDepSGN, isArrSGN, displayBay: displayBay.toUpperCase(), reg: f.reg.trim().toUpperCase() };
+      const rawReg = String(f.reg || '--').trim().toUpperCase();
+      const cleanReg = getCleanReg(rawReg);
+      const groupKey = (cleanReg && displayBay && displayBay !== '--') ? `${cleanReg}_${displayBay}` : '';
+
+      return { isDepSGN, isArrSGN, displayBay, reg: rawReg, cleanReg, groupKey };
     }
 
     function timeToMinutes(str) {
@@ -2762,12 +2791,9 @@
 
       flights.forEach(f => {
         const info = getFlightProcessedInfo(f);
-        const reg = info.reg;
-        const bay = info.displayBay;
-        if (reg && reg !== '--' && bay && bay !== '--') {
-          const key = `${reg}_${bay}`;
-          if (!groups[key]) groups[key] = [];
-          groups[key].push(f);
+        if (info.groupKey) {
+          if (!groups[info.groupKey]) groups[info.groupKey] = [];
+          groups[info.groupKey].push(f);
         } else {
           singleItems.push(f);
         }
