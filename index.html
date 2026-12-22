@@ -1829,9 +1829,9 @@
       if (!reg || reg === '--') return false;
       if (reg.includes('⭐')) return true;
       const clean = reg.replace(/[^A-Z0-9]/gi, '').toUpperCase();
-      if (/(^|VN-?)(A?)(80[1-9]|81[0-9]|820|86[0-9]|87[0-9]|88[0-9]|89[0-9])\b/i.test(reg)) return true;
-      if (/^(80[1-9]|81[0-9]|820|86[0-9]|87[0-9]|88[0-9]|89[0-9])$/.test(clean)) return true;
-      if (/A(80[1-9]|81[0-9]|820|86[0-9]|87[0-9]|88[0-9]|89[0-9])$/.test(clean)) return true;
+      if (/(^|VN-?)(A?)(80[1-9]|81[0-9]|82[0-9]|86[0-9]|87[0-9]|88[0-9]|89[0-9])\b/i.test(reg)) return true;
+      if (/^(80[1-9]|81[0-9]|82[0-9]|86[0-9]|87[0-9]|88[0-9]|89[0-9])$/.test(clean)) return true;
+      if (/A(80[1-9]|81[0-9]|82[0-9]|86[0-9]|87[0-9]|88[0-9]|89[0-9])$/.test(clean)) return true;
       if (/(330|332|333|350|359|787|788|789|781|777|A330|A350|B787|B777)/i.test(reg)) return true;
       return false;
     }
@@ -2276,29 +2276,6 @@
       }
     }
 
-    function onGroupRegBlur(ids, val) {
-      const roomAtEdit = getActiveRoomName();
-      const cleaned = (val || '').trim().toUpperCase() || '--';
-      let changed = false;
-
-      ids.forEach(id => {
-        const flight = allSGNFlights.find(f => f.id === id);
-        if (!flight) return;
-        const oldReg = flight.reg;
-        if (oldReg !== cleaned || !isFlightFieldEdited(flight, 'reg')) {
-          flight.reg = cleaned;
-          markFlightFieldEdited(flight, 'reg');
-          migrateNoteKeyIfNeeded(flight, oldReg, cleaned);
-          changed = true;
-        }
-      });
-
-      if (changed) {
-        saveToLocalStorage({ mode: 'full', room: roomAtEdit });
-        renderTable();
-      }
-    }
-
     function onBayBlur(id, val) {
       const roomAtEdit = getActiveRoomName();
       const flightIndex = allSGNFlights.findIndex(f => f.id === id);
@@ -2309,27 +2286,6 @@
       if (flight.bay !== cleaned || !isFlightFieldEdited(flight, 'bay')) {
         flight.bay = cleaned;
         markFlightFieldEdited(flight, 'bay');
-        saveToLocalStorage({ mode: 'full', room: roomAtEdit });
-        renderTable();
-      }
-    }
-
-    function onGroupBayBlur(ids, val) {
-      const roomAtEdit = getActiveRoomName();
-      const cleaned = (val || '').trim().toUpperCase() || '--';
-      let changed = false;
-
-      ids.forEach(id => {
-        const flight = allSGNFlights.find(f => f.id === id);
-        if (!flight) return;
-        if (flight.bay !== cleaned || !isFlightFieldEdited(flight, 'bay')) {
-          flight.bay = cleaned;
-          markFlightFieldEdited(flight, 'bay');
-          changed = true;
-        }
-      });
-
-      if (changed) {
         saveToLocalStorage({ mode: 'full', room: roomAtEdit });
         renderTable();
       }
@@ -2933,17 +2889,8 @@
       items.forEach(item => {
         if (item.isGroup) {
           const flights = item.flights;
-          const groupIds = flights.map(sub => sub.f.id);
-          const groupIdsJson = escapeHtml(JSON.stringify(groupIds));
           const hasAnyNote = flights.some(sub => hasNote(sub.f));
           const noteClass = hasAnyNote ? 'has-note' : '';
-          const commonReg = formatReg(flights[0].f.reg);
-          const commonBay = flights[0].displayBay;
-
-          const nearestArrGroup = (directionFilter === 'DEP' && flights.length > 0) ? getNearestPriorArrival(flights[0].f) : null;
-          const regExtraAttrs = (directionFilter === 'DEP' && nearestArrGroup)
-            ? `ondblclick="openAirportModal('${nearestArrGroup.dep}', '${nearestArrGroup.flt}')" title="Sửa A/C REGN hoặc nháy đúp xem sân bay ${nearestArrGroup.dep}"`
-            : `title="Sửa A/C REGN"`;
 
           const fltHtml = flights.map(sub => {
             let fltClass = sub.isDepSGN ? 'sgn-dep' : (sub.isArrSGN ? 'sgn-arr' : '');
@@ -2961,6 +2908,19 @@
             </div>`;
           }).join('<div class="cell-divider"></div>');
 
+          const regHtml = flights.map(sub => {
+            const subReg = formatReg(sub.f.reg);
+            const nearestArrSub = (directionFilter === 'DEP') ? getNearestPriorArrival(sub.f) : null;
+            const regExtraAttrs = (directionFilter === 'DEP' && nearestArrSub)
+              ? `ondblclick="openAirportModal('${nearestArrSub.dep}', '${nearestArrSub.flt}')" title="Sửa A/C REGN hoặc nháy đúp xem sân bay ${nearestArrSub.dep}"`
+              : `title="Sửa A/C REGN"`;
+            return `<div style="padding: 2px 0;">
+              <input type="text" class="inline-edit-input reg-input" value="${escapeHtml(subReg)}" maxLength="20" ${regExtraAttrs}
+                onblur="onRegBlur('${sub.f.id}', this.value)"
+                onkeydown="if(event.key==='Enter') this.blur()"/>
+            </div>`;
+          }).join('<div class="cell-divider"></div>');
+
           const depHtml = flights.map(sub => getAirportHtml(sub.f.dep, sub.isDepSGN ? 'sgn-dep' : '')).join('<div class="cell-divider"></div>');
           const arrHtml = flights.map(sub => getAirportHtml(sub.f.arr, sub.isArrSGN ? 'sgn-arr' : '')).join('<div class="cell-divider"></div>');
           
@@ -2973,24 +2933,25 @@
           }).join('<div class="cell-divider"></div>');
           const tatHtml = flights.map(sub => `<div style="padding: 2px 0;">${sub.f.tat || '--'}</div>`).join('<div class="cell-divider"></div>');
 
+          const bayHtml = flights.map(sub => {
+            const subBayClass = sub.isDepSGN ? 'sgn-dep' : (sub.isArrSGN ? 'sgn-arr' : '');
+            return `<div style="padding: 2px 0;">
+              <input type="text" class="inline-edit-input bay-input ${subBayClass}" value="${escapeHtml(sub.displayBay)}" maxLength="15" title="Sửa BAY"
+                onblur="onBayBlur('${sub.f.id}', this.value)"
+                onkeydown="if(event.key==='Enter') this.blur()"/>
+            </div>`;
+          }).join('<div class="cell-divider"></div>');
+
           html += `
             <tr class="${noteClass}">
               <td class="col-flt">${fltHtml}</td>
-              <td style="vertical-align: middle;">
-                <input type="text" class="inline-edit-input reg-input" value="${escapeHtml(commonReg)}" maxLength="20" ${regExtraAttrs}
-                  onblur="onGroupRegBlur(${groupIdsJson}, this.value)"
-                  onkeydown="if(event.key==='Enter') this.blur()"/>
-              </td>
+              <td style="vertical-align: middle;">${regHtml}</td>
               <td>${depHtml}</td>
               <td>${arrHtml}</td>
               <td>${atdHtml}</td>
               <td>${ataHtml}</td>
               <td class="${tatClass}">${tatHtml}</td>
-              <td style="vertical-align: middle;">
-                <input type="text" class="inline-edit-input bay-input" value="${escapeHtml(commonBay)}" maxLength="15" title="Sửa BAY"
-                  onblur="onGroupBayBlur(${groupIdsJson}, this.value)"
-                  onkeydown="if(event.key==='Enter') this.blur()"/>
-              </td>
+              <td style="vertical-align: middle;">${bayHtml}</td>
             </tr>
           `;
         } else {
